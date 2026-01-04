@@ -8,20 +8,31 @@ via the PCA9685 PWM driver connected over I2C.
 Hardware: 6DOF Aluminium Robot Arm with Gripper
 Driver: PCA9685 16-Channel PWM Servo Driver
 Platform: Raspberry Pi 5 running Ubuntu 24.04 with ROS 2 Jazzy
+
+Usage:
+    ros2 run servoarm_description servo_driver
+    ros2 launch servoarm_description display.launch.py use_hardware:=true
 """
 
 import math
+import sys
 import rclpy
 from rclpy.node import Node
+from rclpy.executors import ExternalShutdownException
 from sensor_msgs.msg import JointState
 
-# Conditional import for ServoKit - allows testing without hardware
+# Conditional import for ServoKit - allows running without hardware
+HARDWARE_AVAILABLE = False
+ServoKit = None
+
 try:
-    from adafruit_servokit import ServoKit
+    from adafruit_servokit import ServoKit as _ServoKit
+    ServoKit = _ServoKit
     HARDWARE_AVAILABLE = True
 except ImportError:
-    HARDWARE_AVAILABLE = False
-    print("WARNING: adafruit-servokit not available. Running in simulation mode.")
+    pass  # Will be handled in node initialization
+except Exception:
+    pass  # Handle any other import errors gracefully
 
 
 class ServoSubscriber(Node):
@@ -41,12 +52,15 @@ class ServoSubscriber(Node):
     def __init__(self):
         super().__init__('servo_subscriber')
 
+        # Initialize hardware state
+        self.kit = None
+        self.hardware_ok = False
+
         # ============================================================
         # CONFIGURATION PARAMETERS
         # ============================================================
 
         # Joint name to PCA9685 channel mapping
-        # Modify these channel assignments based on your wiring
         self.declare_parameter('joint_channel_map', [
             'joint1:0',  # Base rotation -> Channel 0
             'joint2:1',  # Shoulder -> Channel 1
@@ -57,7 +71,6 @@ class ServoSubscriber(Node):
         ])
 
         # Servo angle offsets (degrees) - adjust if servo horns are not centered
-        # Positive offset rotates servo clockwise, negative counter-clockwise
         self.declare_parameter('servo_offsets', [
             0.0,  # Channel 0 offset
             0.0,  # Channel 1 offset
@@ -67,8 +80,7 @@ class ServoSubscriber(Node):
             0.0,  # Channel 5 offset
         ])
 
-        # Joint angle limits from URDF (in radians) - used for proper mapping
-        # Format: [min_rad, max_rad] for each joint
+        # Joint angle limits from URDF (in radians)
         self.declare_parameter('joint_limits', [
             '1.56:4.68',    # joint1: base rotation
             '0.0:3.12',     # joint2: shoulder
@@ -93,43 +105,42 @@ class ServoSubscriber(Node):
         joint_channel_list = self.get_parameter('joint_channel_map').value
         self.joint_to_channel = {}
         for mapping in joint_channel_list:
-            joint_name, channel = mapping.split(':')
-            self.joint_to_channel[joint_name] = int(channel)
+            try:
+                joint_name, channel = mapping.split(':')
+                self.joint_to_channel[joint_name] = int(channel)
+            except ValueError:
+                self.get_logger().warn(f'Invalid joint mapping format: {mapping}')
 
         # Parse servo offsets
-        self.servo_offsets = self.get_parameter('servo_offsets').value
+        self.servo_offsets = list(self.get_parameter('servo_offsets').value)
+        # Ensure we have enough offsets
+        while len(self.servo_offsets) < 16:
+            self.servo_offsets.append(0.0)
 
         # Parse joint limits
         joint_limits_list = self.get_parameter('joint_limits').value
         self.joint_limits = {}
         for i, limits in enumerate(joint_limits_list):
             joint_name = f'joint{i + 1}'
-            min_rad, max_rad = limits.split(':')
-            self.joint_limits[joint_name] = (float(min_rad), float(max_rad))
+            try:
+                min_rad, max_rad = limits.split(':')
+                self.joint_limits[joint_name] = (float(min_rad), float(max_rad))
+            except ValueError:
+                self.get_logger().warn(f'Invalid joint limits format: {limits}')
+                self.joint_limits[joint_name] = (-1.57, 1.57)
 
         # Get servo angle limits
         self.servo_min = self.get_parameter('servo_min_angle').value
         self.servo_max = self.get_parameter('servo_max_angle').value
 
         # Get I2C address
-        i2c_address = self.get_parameter('i2c_address').value
+        self.i2c_address = self.get_parameter('i2c_address').value
 
         # ============================================================
         # INITIALIZE PCA9685
         # ============================================================
 
-        if HARDWARE_AVAILABLE:
-            try:
-                self.kit = ServoKit(channels=16, address=i2c_address)
-                self.get_logger().info(f'PCA9685 initialized at address 0x{i2c_address:02X}')
-                self.hardware_ok = True
-            except Exception as e:
-                self.get_logger().error(f'Failed to initialize PCA9685: {e}')
-                self.hardware_ok = False
-        else:
-            self.kit = None
-            self.hardware_ok = False
-            self.get_logger().warn('Running in simulation mode (no hardware)')
+        self._init_hardware()
 
         # ============================================================
         # CREATE SUBSCRIBER
@@ -143,13 +154,46 @@ class ServoSubscriber(Node):
         )
 
         # Log configuration
-        self.get_logger().info('Servo Subscriber Node started')
+        self.get_logger().info('Servo Subscriber Node initialized')
         self.get_logger().info(f'Joint to Channel mapping: {self.joint_to_channel}')
-        self.get_logger().info(f'Servo offsets: {self.servo_offsets}')
+        if self.hardware_ok:
+            self.get_logger().info(f'PCA9685 ready at address 0x{self.i2c_address:02X}')
+        else:
+            self.get_logger().warn('Running in SIMULATION mode (no hardware control)')
 
-    def radians_to_degrees(self, radians: float) -> float:
-        """Convert radians to degrees."""
-        return radians * (180.0 / math.pi)
+    def _init_hardware(self):
+        """Initialize PCA9685 hardware with error handling."""
+        if not HARDWARE_AVAILABLE:
+            self.get_logger().warn(
+                'adafruit-servokit library not installed. '
+                'Install with: pip3 install adafruit-circuitpython-servokit'
+            )
+            self.hardware_ok = False
+            return
+
+        try:
+            self.kit = ServoKit(channels=16, address=self.i2c_address)
+            self.hardware_ok = True
+            self.get_logger().info(
+                f'PCA9685 initialized successfully at I2C address 0x{self.i2c_address:02X}'
+            )
+        except FileNotFoundError:
+            self.get_logger().error(
+                'I2C device not found. Ensure I2C is enabled: sudo raspi-config'
+            )
+            self.hardware_ok = False
+        except PermissionError:
+            self.get_logger().error(
+                'Permission denied for I2C. Add user to i2c group: '
+                'sudo usermod -aG i2c $USER'
+            )
+            self.hardware_ok = False
+        except OSError as e:
+            self.get_logger().error(f'I2C communication error: {e}')
+            self.hardware_ok = False
+        except Exception as e:
+            self.get_logger().error(f'Failed to initialize PCA9685: {e}')
+            self.hardware_ok = False
 
     def map_joint_to_servo(self, joint_name: str, joint_angle_rad: float) -> float:
         """
@@ -162,7 +206,7 @@ class ServoSubscriber(Node):
         4. Clamps to safe servo limits
         """
         if joint_name not in self.joint_limits:
-            self.get_logger().warn(f'Unknown joint: {joint_name}')
+            self.get_logger().warn(f'Unknown joint: {joint_name}', throttle_duration_sec=5.0)
             return 90.0  # Return center position for unknown joints
 
         joint_min, joint_max = self.joint_limits[joint_name]
@@ -171,9 +215,8 @@ class ServoSubscriber(Node):
         joint_angle_rad = max(joint_min, min(joint_max, joint_angle_rad))
 
         # Linear mapping from joint range to servo range (0-180)
-        # servo_angle = (joint_angle - joint_min) / (joint_max - joint_min) * 180
         joint_range = joint_max - joint_min
-        if joint_range == 0:
+        if abs(joint_range) < 0.001:
             servo_angle = 90.0
         else:
             normalized = (joint_angle_rad - joint_min) / joint_range
@@ -197,6 +240,11 @@ class ServoSubscriber(Node):
             channel: PCA9685 channel (0-15)
             angle: Desired angle in degrees (0-180)
         """
+        # Validate channel
+        if channel < 0 or channel > 15:
+            self.get_logger().warn(f'Invalid channel: {channel}', throttle_duration_sec=5.0)
+            return
+
         # Final safety clamp
         safe_angle = max(self.servo_min, min(self.servo_max, angle))
 
@@ -204,9 +252,12 @@ class ServoSubscriber(Node):
             try:
                 self.kit.servo[channel].angle = safe_angle
             except Exception as e:
-                self.get_logger().error(f'Error setting servo {channel}: {e}')
+                self.get_logger().error(
+                    f'Error setting servo {channel}: {e}',
+                    throttle_duration_sec=5.0
+                )
         else:
-            # Simulation mode - just log
+            # Simulation mode - log at debug level to avoid spam
             self.get_logger().debug(f'[SIM] Channel {channel} -> {safe_angle:.1f} deg')
 
     def joint_state_callback(self, msg: JointState):
@@ -217,7 +268,10 @@ class ServoSubscriber(Node):
         servo channel, and sets the servo angle.
         """
         if len(msg.name) != len(msg.position):
-            self.get_logger().warn('JointState name/position length mismatch')
+            self.get_logger().warn(
+                'JointState name/position length mismatch',
+                throttle_duration_sec=5.0
+            )
             return
 
         for i, joint_name in enumerate(msg.name):
@@ -240,29 +294,55 @@ class ServoSubscriber(Node):
                 f'{servo_angle:.1f} deg (Ch {channel})'
             )
 
+    def center_all_servos(self):
+        """Center all servos to 90 degrees (safe position)."""
+        if self.hardware_ok and self.kit is not None:
+            for channel in self.joint_to_channel.values():
+                try:
+                    self.kit.servo[channel].angle = 90
+                except Exception:
+                    pass
+            self.get_logger().info('All servos centered to 90 degrees')
+
+    def destroy_node(self):
+        """Clean up resources before node destruction."""
+        self.get_logger().info('Shutting down servo driver...')
+        # Optionally center servos on shutdown
+        # self.center_all_servos()
+        super().destroy_node()
+
 
 def main(args=None):
     """Main entry point for the servo driver node."""
     rclpy.init(args=args)
 
-    node = ServoSubscriber()
+    node = None
+    exit_code = 0
 
     try:
+        node = ServoSubscriber()
         rclpy.spin(node)
     except KeyboardInterrupt:
-        node.get_logger().info('Shutting down servo driver...')
+        pass  # Normal shutdown via Ctrl+C
+    except ExternalShutdownException:
+        exit_code = 1  # External shutdown requested
+    except Exception as e:
+        print(f'Unexpected error: {e}', file=sys.stderr)
+        exit_code = 1
     finally:
-        # Center all servos on shutdown (optional safety measure)
-        if node.hardware_ok and node.kit is not None:
-            for channel in node.joint_to_channel.values():
-                try:
-                    node.kit.servo[channel].angle = 90
-                except Exception:
-                    pass
+        # Clean up
+        if node is not None:
+            node.destroy_node()
 
-        node.destroy_node()
-        rclpy.shutdown()
+        # Only call shutdown if rclpy is still initialized
+        try:
+            if rclpy.ok():
+                rclpy.shutdown()
+        except Exception:
+            pass  # Ignore shutdown errors
+
+    return exit_code
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())
