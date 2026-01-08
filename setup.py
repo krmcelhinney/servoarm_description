@@ -7,86 +7,113 @@ from setuptools import setup, find_packages
 package_name = 'servoarm_description'
 
 
-def package_files(directory):
-    """Recursively collect all files in a directory for data_files."""
-    paths = []
-    for (path, directories, filenames) in os.walk(directory):
-        for filename in filenames:
-            file_path = os.path.join(path, filename)
-            install_path = os.path.join('share', package_name, path)
-            # Find existing entry or create new one
-            found = False
-            for i, (dest, files) in enumerate(paths):
-                if dest == install_path:
-                    paths[i][1].append(file_path)
-                    found = True
-                    break
-            if not found:
-                paths.append((install_path, [file_path]))
-    return paths
+def get_data_files():
+    """
+    Build the data_files list for ROS 2 ament_python package.
 
+    This function explicitly collects all files that need to be installed
+    to the share directory, using os.path.join for cross-platform compatibility.
+    """
+    data_files = []
 
-# Collect all data files
-data_files = [
-    # Ament index resource marker
-    ('share/ament_index/resource_index/packages',
-        ['resource/' + package_name]),
-    # Package manifest
-    ('share/' + package_name, ['package.xml']),
-]
+    # Required: Ament index resource marker
+    data_files.append((
+        os.path.join('share', 'ament_index', 'resource_index', 'packages'),
+        [os.path.join('resource', package_name)]
+    ))
 
-# Add directories - use explicit file lists to ensure all files are included
-# URDF files
-urdf_files = glob('urdf/*.urdf') + glob('urdf/*.xacro')
-if urdf_files:
-    data_files.append((os.path.join('share', package_name, 'urdf'), urdf_files))
+    # Required: Package manifest
+    data_files.append((
+        os.path.join('share', package_name),
+        ['package.xml']
+    ))
 
-# Also include root-level URDF if present
-root_urdf = glob('*.urdf')
-if root_urdf:
-    data_files.append((os.path.join('share', package_name, 'urdf'), root_urdf))
+    # Launch files (*.py, *.xml, *.yaml)
+    launch_files = (
+        glob(os.path.join('launch', '*.py')) +
+        glob(os.path.join('launch', '*.xml')) +
+        glob(os.path.join('launch', '*.yaml'))
+    )
+    if launch_files:
+        data_files.append((
+            os.path.join('share', package_name, 'launch'),
+            launch_files
+        ))
 
-# Mesh files - include ALL mesh formats
-mesh_files = (
-    glob('meshes/*.stl') +
-    glob('meshes/*.STL') +
-    glob('meshes/*.dae') +
-    glob('meshes/*.DAE') +
-    glob('meshes/*.obj') +
-    glob('meshes/*.OBJ')
-)
-if mesh_files:
-    data_files.append((os.path.join('share', package_name, 'meshes'), mesh_files))
+    # URDF files from urdf/ directory
+    urdf_files = (
+        glob(os.path.join('urdf', '*.urdf')) +
+        glob(os.path.join('urdf', '*.xacro'))
+    )
+    if urdf_files:
+        data_files.append((
+            os.path.join('share', package_name, 'urdf'),
+            urdf_files
+        ))
 
-# Launch files
-launch_files = glob('launch/*.py') + glob('launch/*.xml') + glob('launch/*.yaml')
-if launch_files:
-    data_files.append((os.path.join('share', package_name, 'launch'), launch_files))
+    # Root-level URDF files (if any)
+    root_urdf_files = glob('*.urdf')
+    if root_urdf_files:
+        data_files.append((
+            os.path.join('share', package_name, 'urdf'),
+            root_urdf_files
+        ))
 
-# RViz config files
-rviz_files = glob('rviz/*.rviz')
-if rviz_files:
-    data_files.append((os.path.join('share', package_name, 'rviz'), rviz_files))
+    # Mesh files (STL, DAE, OBJ - case insensitive)
+    mesh_files = (
+        glob(os.path.join('meshes', '*.stl')) +
+        glob(os.path.join('meshes', '*.STL')) +
+        glob(os.path.join('meshes', '*.dae')) +
+        glob(os.path.join('meshes', '*.DAE')) +
+        glob(os.path.join('meshes', '*.obj')) +
+        glob(os.path.join('meshes', '*.OBJ'))
+    )
+    if mesh_files:
+        data_files.append((
+            os.path.join('share', package_name, 'meshes'),
+            mesh_files
+        ))
 
-# Config/param files
-config_files = glob('config/*.yaml') + glob('config/*.yml')
-if config_files:
-    data_files.append((os.path.join('share', package_name, 'config'), config_files))
+    # RViz config files
+    rviz_files = glob(os.path.join('rviz', '*.rviz'))
+    if rviz_files:
+        data_files.append((
+            os.path.join('share', package_name, 'rviz'),
+            rviz_files
+        ))
 
-# MoveIt config files (in config/moveit/)
-moveit_config_files = (
-    glob('config/moveit/*.yaml') +
-    glob('config/moveit/*.yml') +
-    glob('config/moveit/*.srdf')
-)
-if moveit_config_files:
-    data_files.append((os.path.join('share', package_name, 'config', 'moveit'), moveit_config_files))
+    # Config files in config/ root
+    config_root_files = (
+        glob(os.path.join('config', '*.yaml')) +
+        glob(os.path.join('config', '*.yml'))
+    )
+    if config_root_files:
+        data_files.append((
+            os.path.join('share', package_name, 'config'),
+            config_root_files
+        ))
+
+    # MoveIt config files in config/moveit/
+    moveit_config_files = (
+        glob(os.path.join('config', 'moveit', '*.yaml')) +
+        glob(os.path.join('config', 'moveit', '*.yml')) +
+        glob(os.path.join('config', 'moveit', '*.srdf')) +
+        glob(os.path.join('config', 'moveit', '*.xml'))
+    )
+    if moveit_config_files:
+        data_files.append((
+            os.path.join('share', package_name, 'config', 'moveit'),
+            moveit_config_files
+        ))
+
+    return data_files
+
 
 setup(
     name=package_name,
     version='1.0.0',
     packages=find_packages(exclude=['test']),
-    data_files=data_files,
+    data_files=get_data_files(),
     install_requires=[
         'setuptools',
     ],
