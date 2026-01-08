@@ -2,8 +2,8 @@
 """
 MoveIt 2 Launch File for 6DOF Servo Arm (ROS 2 Jazzy)
 
-SIMPLIFIED: All MoveIt parameters loaded from single YAML file.
-This is the cleanest, most stable approach for Jazzy.
+SIMPLIFIED: Load all MoveIt params from moveit_config.yaml
+The YAML file uses /**:/ros__parameters: structure required by Jazzy.
 """
 
 import os
@@ -66,7 +66,8 @@ def generate_launch_description():
         ]
     )
 
-    # Move Group Node - load ALL config from YAML file
+    # Move Group Node
+    # URDF/SRDF passed as dict, other params from YAML file
     move_group_node = Node(
         package='moveit_ros_move_group',
         executable='move_group',
@@ -74,12 +75,12 @@ def generate_launch_description():
         parameters=[
             {'robot_description': robot_description},
             {'robot_description_semantic': robot_description_semantic},
-            moveit_config_file,
             {'use_sim_time': use_sim_time},
+            moveit_config_file,
         ],
     )
 
-    # RViz2 - also needs kinematics from YAML for IK
+    # RViz2
     rviz_node = Node(
         package='rviz2',
         executable='rviz2',
@@ -88,8 +89,8 @@ def generate_launch_description():
         parameters=[
             {'robot_description': robot_description},
             {'robot_description_semantic': robot_description_semantic},
-            moveit_config_file,
             {'use_sim_time': use_sim_time},
+            moveit_config_file,
         ],
         condition=IfCondition(use_rviz)
     )
