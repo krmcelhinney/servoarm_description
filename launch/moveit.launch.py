@@ -77,23 +77,27 @@ def generate_launch_description():
     }
 
     # OMPL Planning Pipeline Configuration
-    # This is the critical structure for MoveIt 2 Jazzy
+    # IMPORTANT: Use string concatenation, NOT tuples (parentheses cause errors)
+    request_adapters_str = ' '.join([
+        'default_planning_request_adapters/ResolveConstraintFrames',
+        'default_planning_request_adapters/ValidateWorkspaceBounds',
+        'default_planning_request_adapters/CheckStartStateBounds',
+        'default_planning_request_adapters/CheckStartStateCollision',
+    ])
+
+    response_adapters_str = ' '.join([
+        'default_planning_response_adapters/AddTimeOptimalParameterization',
+        'default_planning_response_adapters/ValidateSolution',
+        'default_planning_response_adapters/DisplayMotionPath',
+    ])
+
     ompl_planning_pipeline_config = {
         'planning_pipelines': ['ompl'],
         'default_planning_pipeline': 'ompl',
         'ompl': {
             'planning_plugin': 'ompl_interface/OMPLPlanner',
-            'request_adapters': (
-                'default_planning_request_adapters/ResolveConstraintFrames '
-                'default_planning_request_adapters/ValidateWorkspaceBounds '
-                'default_planning_request_adapters/CheckStartStateBounds '
-                'default_planning_request_adapters/CheckStartStateCollision'
-            ),
-            'response_adapters': (
-                'default_planning_response_adapters/AddTimeOptimalParameterization '
-                'default_planning_response_adapters/ValidateSolution '
-                'default_planning_response_adapters/DisplayMotionPath'
-            ),
+            'request_adapters': request_adapters_str,
+            'response_adapters': response_adapters_str,
             'start_state_max_bounds_error': 0.1,
         }
     }
@@ -122,18 +126,21 @@ def generate_launch_description():
     }
 
     # Move group capabilities - enable all features
+    # IMPORTANT: Use string join, NOT tuple with parentheses
+    capabilities_str = ' '.join([
+        'move_group/MoveGroupCartesianPathService',
+        'move_group/MoveGroupExecuteTrajectoryAction',
+        'move_group/MoveGroupKinematicsService',
+        'move_group/MoveGroupMoveAction',
+        'move_group/MoveGroupPickPlaceAction',
+        'move_group/MoveGroupPlanService',
+        'move_group/MoveGroupQueryPlannersService',
+        'move_group/MoveGroupStateValidationService',
+        'move_group/MoveGroupGetPlanningSceneService',
+    ])
+
     move_group_capabilities = {
-        'capabilities': (
-            'move_group/MoveGroupCartesianPathService '
-            'move_group/MoveGroupExecuteTrajectoryAction '
-            'move_group/MoveGroupKinematicsService '
-            'move_group/MoveGroupMoveAction '
-            'move_group/MoveGroupPickPlaceAction '
-            'move_group/MoveGroupPlanService '
-            'move_group/MoveGroupQueryPlannersService '
-            'move_group/MoveGroupStateValidationService '
-            'move_group/MoveGroupGetPlanningSceneService'
-        ),
+        'capabilities': capabilities_str,
     }
 
     # Sensor parameters (empty for now, but required structure)
@@ -195,7 +202,7 @@ def generate_launch_description():
     )
 
     # Move Group Node - the heart of MoveIt 2
-    # All parameters must be passed as a single merged dictionary
+    # Build parameters dict (WITHOUT LaunchConfiguration - that goes separately)
     move_group_params = {}
     move_group_params.update(robot_description)
     move_group_params.update(robot_description_semantic)
@@ -206,14 +213,16 @@ def generate_launch_description():
     move_group_params.update(planning_scene_monitor_parameters)
     move_group_params.update(move_group_capabilities)
     move_group_params.update(sensors_3d)
-    move_group_params['use_sim_time'] = use_sim_time
 
     move_group_node = Node(
         package='moveit_ros_move_group',
         executable='move_group',
         name='move_group',
         output='screen',
-        parameters=[move_group_params],
+        parameters=[
+            move_group_params,
+            {'use_sim_time': use_sim_time},  # LaunchConfiguration must be separate
+        ],
     )
 
     # RViz2 with MoveIt configuration
@@ -222,7 +231,6 @@ def generate_launch_description():
     rviz_params.update(robot_description)
     rviz_params.update(robot_description_semantic)
     rviz_params.update(robot_description_kinematics)
-    rviz_params['use_sim_time'] = use_sim_time
 
     rviz_node = Node(
         package='rviz2',
@@ -230,7 +238,10 @@ def generate_launch_description():
         name='rviz2',
         output='screen',
         arguments=['-d', rviz_config],
-        parameters=[rviz_params],
+        parameters=[
+            rviz_params,
+            {'use_sim_time': use_sim_time},  # LaunchConfiguration must be separate
+        ],
         condition=IfCondition(use_rviz)
     )
 
@@ -240,23 +251,25 @@ def generate_launch_description():
         executable='servo_driver',
         name='servo_driver',
         output='screen',
-        parameters=[{
-            'use_sim_time': use_sim_time,
-            'max_step_degrees': 0.5,
-            'loop_rate_hz': 50.0,
-            'smoothing_algorithm': 'smootherstep',
-            'smoothing_factor': 0.15,
-            'i2c_address': 0x40,
-            'joint_channel_map': [
-                'joint1:0',
-                'joint2:1',
-                'joint3:2',
-                'joint4:3',
-                'joint5:4',
-                'joint6:5',
-            ],
-            'servo_offsets': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-        }],
+        parameters=[
+            {
+                'max_step_degrees': 0.5,
+                'loop_rate_hz': 50.0,
+                'smoothing_algorithm': 'smootherstep',
+                'smoothing_factor': 0.15,
+                'i2c_address': 0x40,
+                'joint_channel_map': [
+                    'joint1:0',
+                    'joint2:1',
+                    'joint3:2',
+                    'joint4:3',
+                    'joint5:4',
+                    'joint6:5',
+                ],
+                'servo_offsets': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            },
+            {'use_sim_time': use_sim_time},  # LaunchConfiguration must be separate
+        ],
         condition=IfCondition(use_hardware)
     )
 
