@@ -1,118 +1,54 @@
-# OMPL Planning Configuration for MoveIt 2 (ROS 2 Jazzy)
-# This file is loaded into the 'ompl' namespace by moveit.launch.py
-#
-# Structure:
-#   planner_configs: defines available planners and their parameters
-#   <group_name>: per-group settings (default planner, projection, etc.)
+# OMPL Planning Configuration for MoveIt 2 Jazzy
+# This file MUST be loaded into the 'ompl' namespace
 
-# =============================================================================
-# PLANNER CONFIGURATIONS
-# =============================================================================
+planning_plugin: ompl_interface/OMPLPlanner
+request_adapters: >-
+  default_planning_request_adapters/ResolveConstraintFrames
+  default_planning_request_adapters/ValidateWorkspaceBounds
+  default_planning_request_adapters/CheckStartStateBounds
+  default_planning_request_adapters/CheckStartStateCollision
+response_adapters: >-
+  default_planning_response_adapters/AddTimeOptimalParameterization
+  default_planning_response_adapters/ValidateSolution
+  default_planning_response_adapters/DisplayMotionPath
+start_state_max_bounds_error: 0.1
+
+# Planner configurations
 planner_configs:
   RRTConnect:
     type: geometric::RRTConnect
-    range: 0.0  # 0 = auto-determine based on space bounds
-
-  RRT:
-    type: geometric::RRT
     range: 0.0
-    goal_bias: 0.05
-
   RRTstar:
     type: geometric::RRTstar
     range: 0.0
     goal_bias: 0.05
-    delay_collision_checking: true
-
   PRM:
     type: geometric::PRM
     max_nearest_neighbors: 10
-
-  PRMstar:
-    type: geometric::PRMstar
-
-  LazyPRM:
-    type: geometric::LazyPRM
-    range: 0.0
-    max_nearest_neighbors: 10
-
-  LazyPRMstar:
-    type: geometric::LazyPRMstar
-
-  TRRT:
-    type: geometric::TRRT
-    range: 0.0
-    goal_bias: 0.05
-    max_states_failed: 10
-    temp_change_factor: 2.0
-    min_temperature: 0.001
-    init_temperature: 0.0001
-    frontier_threshold: 0.0
-    frontier_node_ratio: 0.1
-    k_constant: 0.0
-
   EST:
     type: geometric::EST
     range: 0.0
     goal_bias: 0.05
-
-  BiEST:
-    type: geometric::BiEST
-    range: 0.0
-
-  SBL:
-    type: geometric::SBL
-    range: 0.0
-
-  LBKPIECE:
-    type: geometric::LBKPIECE
-    range: 0.0
-    border_fraction: 0.9
-    min_valid_path_fraction: 0.5
-
-  BKPIECE:
-    type: geometric::BKPIECE
-    range: 0.0
-    border_fraction: 0.9
-    failed_expansion_score_factor: 0.5
-    min_valid_path_fraction: 0.5
-
   KPIECE:
     type: geometric::KPIECE
     range: 0.0
     goal_bias: 0.05
     border_fraction: 0.9
-    failed_expansion_score_factor: 0.5
-    min_valid_path_fraction: 0.5
 
-# =============================================================================
-# PLANNING GROUP: arm (joints 1-5)
-# This MUST match the group name in servoarm.srdf
-# =============================================================================
+# Group: arm (joint1-joint5, base_link to clawbase)
 arm:
   default_planner_config: RRTConnect
   planner_configs:
     - RRTConnect
     - RRTstar
     - PRM
-    - PRMstar
-    - LazyPRM
     - EST
-    - SBL
     - KPIECE
-    - BKPIECE
-    - LBKPIECE
-    - TRRT
-  # Projection evaluator for efficient state space sampling
   projection_evaluator: joints(joint1,joint2,joint3)
-  # Fraction of space for validity checking (smaller = more accurate but slower)
   longest_valid_segment_fraction: 0.005
-  # Enforce joint limits strictly
   enforce_joint_model_state_space: true
 
-# =============================================================================
-# PLANNING GROUP: gripper (joint6)
-# =============================================================================
+# Group: gripper (joint6)
 gripper:
   default_planner_config: RRTConnect
   planner_configs:
@@ -121,17 +57,13 @@ gripper:
   longest_valid_segment_fraction: 0.01
   enforce_joint_model_state_space: true
 
-# =============================================================================
-# PLANNING GROUP: arm_with_gripper (full robot)
-# =============================================================================
+# Group: arm_with_gripper (full robot)
 arm_with_gripper:
   default_planner_config: RRTConnect
   planner_configs:
     - RRTConnect
     - RRTstar
     - PRM
-    - EST
-    - KPIECE
   projection_evaluator: joints(joint1,joint2,joint3)
   longest_valid_segment_fraction: 0.005
   enforce_joint_model_state_space: true
