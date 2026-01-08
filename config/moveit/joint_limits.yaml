@@ -1,0 +1,69 @@
+# Joint limits configuration for MoveIt 2
+# These limits are used for trajectory planning and safety
+
+# Override default joint limits for safer servo operation
+# Note: max_velocity and max_acceleration are critical for smooth motion
+
+joint_limits:
+  joint1:
+    has_velocity_limits: true
+    max_velocity: 0.5          # rad/s - slow for safety
+    has_acceleration_limits: true
+    max_acceleration: 0.5      # rad/s^2 - smooth acceleration
+    has_position_limits: true
+    min_position: 1.56
+    max_position: 4.68
+
+  joint2:
+    has_velocity_limits: true
+    max_velocity: 0.5
+    has_acceleration_limits: true
+    max_acceleration: 0.5
+    has_position_limits: true
+    min_position: 0.0
+    max_position: 3.12
+
+  joint3:
+    has_velocity_limits: true
+    max_velocity: 0.5
+    has_acceleration_limits: true
+    max_acceleration: 0.5
+    has_position_limits: true
+    min_position: -1.7
+    max_position: 1.7
+
+  joint4:
+    has_velocity_limits: true
+    max_velocity: 0.5
+    has_acceleration_limits: true
+    max_acceleration: 0.5
+    has_position_limits: true
+    min_position: -1.7
+    max_position: 1.7
+
+  joint5:
+    has_velocity_limits: true
+    max_velocity: 0.5
+    has_acceleration_limits: true
+    max_acceleration: 0.5
+    has_position_limits: true
+    min_position: -3.17
+    max_position: 0.0
+
+  joint6:
+    has_velocity_limits: true
+    max_velocity: 1.0          # Gripper can be faster
+    has_acceleration_limits: true
+    max_acceleration: 1.0
+    has_position_limits: true
+    min_position: -0.5
+    max_position: 0.0
+
+  joint7:
+    has_velocity_limits: true
+    max_velocity: 1.0
+    has_acceleration_limits: true
+    max_acceleration: 1.0
+    has_position_limits: true
+    min_position: -0.5
+    max_position: 0.0

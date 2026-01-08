@@ -73,6 +73,15 @@ config_files = glob('config/*.yaml') + glob('config/*.yml')
 if config_files:
     data_files.append((os.path.join('share', package_name, 'config'), config_files))
 
+# MoveIt config files (in config/moveit/)
+moveit_config_files = (
+    glob('config/moveit/*.yaml') +
+    glob('config/moveit/*.yml') +
+    glob('config/moveit/*.srdf')
+)
+if moveit_config_files:
+    data_files.append((os.path.join('share', package_name, 'config', 'moveit'), moveit_config_files))
+
 setup(
     name=package_name,
     version='1.0.0',

@@ -4,8 +4,9 @@
   <name>servoarm_description</name>
   <version>1.0.0</version>
   <description>
-    ROS 2 package for 6DOF servo robot arm description (URDF/meshes)
-    and hardware driver for PCA9685 servo controller.
+    ROS 2 package for 6DOF servo robot arm with MoveIt 2 integration.
+    Includes URDF/meshes, PCA9685 hardware driver with motion smoothing,
+    and MoveIt configuration for interactive marker control.
   </description>
   <maintainer email="krmcelhinney@gmail.com">Ken McElhinney</maintainer>
   <license>MIT</license>
@@ -17,15 +18,29 @@
   <!-- ROS 2 Core Dependencies -->
   <depend>rclpy</depend>
   <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>trajectory_msgs</depend>
 
-  <!-- For URDF/robot_state_publisher if used for visualization -->
+  <!-- Robot Description -->
   <exec_depend>robot_state_publisher</exec_depend>
   <exec_depend>joint_state_publisher</exec_depend>
   <exec_depend>joint_state_publisher_gui</exec_depend>
   <exec_depend>urdf</exec_depend>
   <exec_depend>xacro</exec_depend>
+
+  <!-- Visualization -->
   <exec_depend>rviz2</exec_depend>
   <exec_depend>rviz_default_plugins</exec_depend>
+
+  <!-- MoveIt 2 Dependencies -->
+  <exec_depend>moveit_ros_move_group</exec_depend>
+  <exec_depend>moveit_ros_planning_interface</exec_depend>
+  <exec_depend>moveit_ros_visualization</exec_depend>
+  <exec_depend>moveit_kinematics</exec_depend>
+  <exec_depend>moveit_planners_ompl</exec_depend>
+  <exec_depend>moveit_simple_controller_manager</exec_depend>
+  <exec_depend>moveit_configs_utils</exec_depend>
 
   <!-- Launch dependencies -->
   <exec_depend>launch</exec_depend>

@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SRDF (Semantic Robot Description Format) for 6DOF Servo Arm
+
+  This file defines:
+  - Planning groups for MoveIt 2
+  - End effector configuration
+  - Default robot states (poses)
+  - Disabled collision pairs
+-->
+<robot name="servoarm">
+
+  <!-- ============================================================ -->
+  <!-- PLANNING GROUPS                                              -->
+  <!-- ============================================================ -->
+
+  <!-- Main arm group: joints 1-5 (base to wrist rotation) -->
+  <group name="arm">
+    <joint name="joint1"/>
+    <joint name="joint2"/>
+    <joint name="joint3"/>
+    <joint name="joint4"/>
+    <joint name="joint5"/>
+    <chain base_link="base_link" tip_link="clawbase"/>
+  </group>
+
+  <!-- Gripper group: joint 6 (joint 7 mimics it) -->
+  <group name="gripper">
+    <joint name="joint6"/>
+  </group>
+
+  <!-- Full arm including gripper -->
+  <group name="arm_with_gripper">
+    <group name="arm"/>
+    <group name="gripper"/>
+  </group>
+
+  <!-- ============================================================ -->
+  <!-- END EFFECTOR                                                 -->
+  <!-- ============================================================ -->
+
+  <end_effector name="gripper_ee" parent_link="clawbase" group="gripper" parent_group="arm"/>
+
+  <!-- ============================================================ -->
+  <!-- DEFAULT STATES (Named Poses)                                 -->
+  <!-- ============================================================ -->
+
+  <!-- Home position - arm folded up -->
+  <group_state name="home" group="arm">
+    <joint name="joint1" value="3.14"/>
+    <joint name="joint2" value="1.57"/>
+    <joint name="joint3" value="0.0"/>
+    <joint name="joint4" value="0.0"/>
+    <joint name="joint5" value="-1.57"/>
+  </group_state>
+
+  <!-- Extended position - arm stretched forward -->
+  <group_state name="extended" group="arm">
+    <joint name="joint1" value="3.14"/>
+    <joint name="joint2" value="1.0"/>
+    <joint name="joint3" value="0.5"/>
+    <joint name="joint4" value="-0.5"/>
+    <joint name="joint5" value="-1.57"/>
+  </group_state>
+
+  <!-- Ready position - arm slightly bent -->
+  <group_state name="ready" group="arm">
+    <joint name="joint1" value="3.14"/>
+    <joint name="joint2" value="1.2"/>
+    <joint name="joint3" value="0.3"/>
+    <joint name="joint4" value="-0.3"/>
+    <joint name="joint5" value="-1.57"/>
+  </group_state>
+
+  <!-- Gripper open -->
+  <group_state name="open" group="gripper">
+    <joint name="joint6" value="-0.5"/>
+  </group_state>
+
+  <!-- Gripper closed -->
+  <group_state name="closed" group="gripper">
+    <joint name="joint6" value="0.0"/>
+  </group_state>
+
+  <!-- ============================================================ -->
+  <!-- DISABLED COLLISIONS                                          -->
+  <!-- Adjacent links don't need collision checking                 -->
+  <!-- ============================================================ -->
+
+  <disable_collisions link1="base_link" link2="platform" reason="Adjacent"/>
+  <disable_collisions link1="platform" link2="lower_arm" reason="Adjacent"/>
+  <disable_collisions link1="lower_arm" link2="top_arm" reason="Adjacent"/>
+  <disable_collisions link1="top_arm" link2="wrist" reason="Adjacent"/>
+  <disable_collisions link1="wrist" link2="clawbase" reason="Adjacent"/>
+  <disable_collisions link1="clawbase" link2="clawr" reason="Adjacent"/>
+  <disable_collisions link1="clawbase" link2="clawl" reason="Adjacent"/>
+  <disable_collisions link1="clawr" link2="clawl" reason="Default"/>
+
+  <!-- Non-adjacent but never collide -->
+  <disable_collisions link1="base_link" link2="lower_arm" reason="Never"/>
+  <disable_collisions link1="platform" link2="top_arm" reason="Never"/>
+
+</robot>
