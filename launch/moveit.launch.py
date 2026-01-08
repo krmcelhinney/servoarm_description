@@ -2,11 +2,11 @@
 """
 MoveIt 2 Launch File for 6DOF Servo Arm (ROS 2 Jazzy Compatible)
 
-This launch file starts:
-1. robot_state_publisher - Publishes robot URDF and TF
-2. move_group - MoveIt motion planning with OMPL
-3. rviz2 - Visualization with Interactive Markers
-4. servo_driver - Hardware control with smoothing (optional)
+IMPORTANT: ROS 2 Jazzy parameter requirements:
+- Only scalar types allowed: bool, int, float, str, bytes
+- Arrays must be homogeneous (all same type)
+- No tuples, no empty lists, no None values
+- Nested dicts OK but leaves must be valid scalars
 
 Usage:
     ros2 launch servoarm_description moveit.launch.py
@@ -35,6 +35,63 @@ def load_yaml(package_name: str, file_path: str) -> dict:
         return {}
 
 
+def sanitize_params(params: dict, prefix: str = "") -> dict:
+    """
+    Recursively sanitize parameters for ROS 2 Jazzy compatibility.
+
+    - Removes None values and empty dicts
+    - Converts lists to space-separated strings (for string lists)
+    - Converts tuples to lists
+    - Ensures all leaf values are valid ROS 2 parameter types
+    """
+    result = {}
+
+    for key, value in params.items():
+        full_key = f"{prefix}.{key}" if prefix else key
+
+        if value is None:
+            continue
+        elif isinstance(value, dict):
+            if not value:  # Empty dict
+                continue
+            sanitized = sanitize_params(value, full_key)
+            if sanitized:  # Only add non-empty dicts
+                result[key] = sanitized
+        elif isinstance(value, tuple):
+            # Convert tuple to list, then process
+            value = list(value)
+            if not value:  # Empty
+                continue
+            if all(isinstance(v, str) for v in value):
+                result[key] = ' '.join(value)
+            elif all(isinstance(v, (int, float)) for v in value):
+                result[key] = list(value)
+            else:
+                result[key] = [str(v) for v in value]
+        elif isinstance(value, list):
+            if not value:  # Empty list - skip
+                continue
+            # Convert list of strings to space-separated string for compatibility
+            if all(isinstance(v, str) for v in value):
+                result[key] = ' '.join(value)
+            elif all(isinstance(v, bool) for v in value):
+                result[key] = value  # Keep bool list
+            elif all(isinstance(v, int) for v in value):
+                result[key] = value  # Keep int list
+            elif all(isinstance(v, float) for v in value):
+                result[key] = value  # Keep float list
+            else:
+                # Mixed types - convert to string
+                result[key] = ' '.join(str(v) for v in value)
+        elif isinstance(value, (bool, int, float, str, bytes)):
+            result[key] = value
+        else:
+            # Unknown type - convert to string
+            result[key] = str(value)
+
+    return result
+
+
 def generate_launch_description():
     """Generate launch description for MoveIt 2."""
 
@@ -54,57 +111,96 @@ def generate_launch_description():
     with open(srdf_file, 'r') as f:
         robot_description_semantic_content = f.read()
 
-    # Load raw YAML configurations
-    kinematics_yaml = load_yaml('servoarm_description', 'config/moveit/kinematics.yaml')
-    joint_limits_yaml = load_yaml('servoarm_description', 'config/moveit/joint_limits.yaml')
-    ompl_yaml = load_yaml('servoarm_description', 'config/moveit/ompl_planning.yaml')
+    # Load and sanitize YAML configurations
+    kinematics_yaml = sanitize_params(
+        load_yaml('servoarm_description', 'config/moveit/kinematics.yaml')
+    )
+    joint_limits_yaml = sanitize_params(
+        load_yaml('servoarm_description', 'config/moveit/joint_limits.yaml')
+    )
 
     # =========================================================================
-    # CRITICAL: MoveIt 2 Jazzy Parameter Structure
-    # Parameters must be namespaced correctly for move_group to load them
+    # Build MoveIt 2 Parameters (Jazzy Compatible)
     # =========================================================================
 
-    # Robot description parameters
+    # Robot descriptions (strings)
     robot_description = {'robot_description': robot_description_content}
     robot_description_semantic = {'robot_description_semantic': robot_description_semantic_content}
 
-    # Kinematics - must be under 'robot_description_kinematics' namespace
-    robot_description_kinematics = {'robot_description_kinematics': kinematics_yaml}
+    # Kinematics under proper namespace
+    robot_description_kinematics = {}
+    if kinematics_yaml:
+        robot_description_kinematics = {'robot_description_kinematics': kinematics_yaml}
 
-    # Joint limits - must be under 'robot_description_planning' namespace
-    robot_description_planning = {
-        'robot_description_planning': joint_limits_yaml
+    # Joint limits under proper namespace
+    robot_description_planning = {}
+    if joint_limits_yaml:
+        robot_description_planning = {'robot_description_planning': joint_limits_yaml}
+
+    # OMPL Configuration - built manually to avoid YAML list issues
+    # The planning_pipelines parameter needs special handling in Jazzy
+    ompl_planning_config = {
+        'planning_plugin': 'ompl_interface/OMPLPlanner',
+        'request_adapters': 'default_planning_request_adapters/ResolveConstraintFrames default_planning_request_adapters/ValidateWorkspaceBounds default_planning_request_adapters/CheckStartStateBounds default_planning_request_adapters/CheckStartStateCollision',
+        'response_adapters': 'default_planning_response_adapters/AddTimeOptimalParameterization default_planning_response_adapters/ValidateSolution default_planning_response_adapters/DisplayMotionPath',
+        'start_state_max_bounds_error': 0.1,
+        # Planner configs - nested dict structure
+        'planner_configs': {
+            'RRTConnect': {
+                'type': 'geometric::RRTConnect',
+                'range': 0.0,
+            },
+            'RRTstar': {
+                'type': 'geometric::RRTstar',
+                'range': 0.0,
+                'goal_bias': 0.05,
+            },
+            'PRM': {
+                'type': 'geometric::PRM',
+                'max_nearest_neighbors': 10,
+            },
+            'EST': {
+                'type': 'geometric::EST',
+                'range': 0.0,
+                'goal_bias': 0.05,
+            },
+            'KPIECE': {
+                'type': 'geometric::KPIECE',
+                'range': 0.0,
+                'goal_bias': 0.05,
+                'border_fraction': 0.9,
+            },
+        },
+        # Group configurations - use strings instead of lists
+        'arm': {
+            'default_planner_config': 'RRTConnect',
+            'planner_configs': 'RRTConnect RRTstar PRM EST KPIECE',
+            'projection_evaluator': 'joints(joint1,joint2,joint3)',
+            'longest_valid_segment_fraction': 0.005,
+            'enforce_joint_model_state_space': True,
+        },
+        'gripper': {
+            'default_planner_config': 'RRTConnect',
+            'planner_configs': 'RRTConnect',
+            'projection_evaluator': 'joints(joint6)',
+            'longest_valid_segment_fraction': 0.01,
+            'enforce_joint_model_state_space': True,
+        },
+        'arm_with_gripper': {
+            'default_planner_config': 'RRTConnect',
+            'planner_configs': 'RRTConnect RRTstar PRM EST KPIECE',
+            'projection_evaluator': 'joints(joint1,joint2,joint3)',
+            'longest_valid_segment_fraction': 0.005,
+            'enforce_joint_model_state_space': True,
+        },
     }
 
-    # OMPL Planning Pipeline Configuration
-    # IMPORTANT: Use string concatenation, NOT tuples (parentheses cause errors)
-    request_adapters_str = ' '.join([
-        'default_planning_request_adapters/ResolveConstraintFrames',
-        'default_planning_request_adapters/ValidateWorkspaceBounds',
-        'default_planning_request_adapters/CheckStartStateBounds',
-        'default_planning_request_adapters/CheckStartStateCollision',
-    ])
-
-    response_adapters_str = ' '.join([
-        'default_planning_response_adapters/AddTimeOptimalParameterization',
-        'default_planning_response_adapters/ValidateSolution',
-        'default_planning_response_adapters/DisplayMotionPath',
-    ])
-
-    ompl_planning_pipeline_config = {
-        'planning_pipelines': ['ompl'],
+    # Planning pipelines configuration
+    planning_pipelines_config = {
+        'planning_pipelines': 'ompl',  # String, not list
         'default_planning_pipeline': 'ompl',
-        'ompl': {
-            'planning_plugin': 'ompl_interface/OMPLPlanner',
-            'request_adapters': request_adapters_str,
-            'response_adapters': response_adapters_str,
-            'start_state_max_bounds_error': 0.1,
-        }
+        'ompl': ompl_planning_config,
     }
-
-    # Merge OMPL planner configurations into the ompl namespace
-    if ompl_yaml:
-        ompl_planning_pipeline_config['ompl'].update(ompl_yaml)
 
     # Trajectory execution parameters
     trajectory_execution = {
@@ -125,26 +221,10 @@ def generate_launch_description():
         'publish_robot_description_semantic': True,
     }
 
-    # Move group capabilities - enable all features
-    # IMPORTANT: Use string join, NOT tuple with parentheses
-    capabilities_str = ' '.join([
-        'move_group/MoveGroupCartesianPathService',
-        'move_group/MoveGroupExecuteTrajectoryAction',
-        'move_group/MoveGroupKinematicsService',
-        'move_group/MoveGroupMoveAction',
-        'move_group/MoveGroupPickPlaceAction',
-        'move_group/MoveGroupPlanService',
-        'move_group/MoveGroupQueryPlannersService',
-        'move_group/MoveGroupStateValidationService',
-        'move_group/MoveGroupGetPlanningSceneService',
-    ])
-
+    # Move group capabilities
     move_group_capabilities = {
-        'capabilities': capabilities_str,
+        'capabilities': 'move_group/MoveGroupCartesianPathService move_group/MoveGroupExecuteTrajectoryAction move_group/MoveGroupKinematicsService move_group/MoveGroupMoveAction move_group/MoveGroupPickPlaceAction move_group/MoveGroupPlanService move_group/MoveGroupQueryPlannersService move_group/MoveGroupStateValidationService move_group/MoveGroupGetPlanningSceneService',
     }
-
-    # Sensor parameters (empty for now, but required structure)
-    sensors_3d = {'sensors': []}
 
     # =========================================================================
     # Launch Arguments
@@ -189,7 +269,7 @@ def generate_launch_description():
         ]
     )
 
-    # Joint State Publisher - publishes /joint_states for planning
+    # Joint State Publisher
     joint_state_publisher_node = Node(
         package='joint_state_publisher',
         executable='joint_state_publisher',
@@ -201,18 +281,21 @@ def generate_launch_description():
         ]
     )
 
-    # Move Group Node - the heart of MoveIt 2
-    # Build parameters dict (WITHOUT LaunchConfiguration - that goes separately)
+    # Move Group Node - build params dict carefully
     move_group_params = {}
     move_group_params.update(robot_description)
     move_group_params.update(robot_description_semantic)
-    move_group_params.update(robot_description_kinematics)
-    move_group_params.update(robot_description_planning)
-    move_group_params.update(ompl_planning_pipeline_config)
+    if robot_description_kinematics:
+        move_group_params.update(robot_description_kinematics)
+    if robot_description_planning:
+        move_group_params.update(robot_description_planning)
+    move_group_params.update(planning_pipelines_config)
     move_group_params.update(trajectory_execution)
     move_group_params.update(planning_scene_monitor_parameters)
     move_group_params.update(move_group_capabilities)
-    move_group_params.update(sensors_3d)
+
+    # Final sanitization pass
+    move_group_params = sanitize_params(move_group_params)
 
     move_group_node = Node(
         package='moveit_ros_move_group',
@@ -221,16 +304,17 @@ def generate_launch_description():
         output='screen',
         parameters=[
             move_group_params,
-            {'use_sim_time': use_sim_time},  # LaunchConfiguration must be separate
+            {'use_sim_time': use_sim_time},
         ],
     )
 
     # RViz2 with MoveIt configuration
-    # RViz also needs robot_description and kinematics for IK queries
     rviz_params = {}
     rviz_params.update(robot_description)
     rviz_params.update(robot_description_semantic)
-    rviz_params.update(robot_description_kinematics)
+    if robot_description_kinematics:
+        rviz_params.update(robot_description_kinematics)
+    rviz_params = sanitize_params(rviz_params)
 
     rviz_node = Node(
         package='rviz2',
@@ -240,12 +324,12 @@ def generate_launch_description():
         arguments=['-d', rviz_config],
         parameters=[
             rviz_params,
-            {'use_sim_time': use_sim_time},  # LaunchConfiguration must be separate
+            {'use_sim_time': use_sim_time},
         ],
         condition=IfCondition(use_rviz)
     )
 
-    # Servo Driver Node with Smoothing (optional hardware control)
+    # Servo Driver Node (optional hardware control)
     servo_driver_node = Node(
         package='servoarm_description',
         executable='servo_driver',
@@ -257,18 +341,21 @@ def generate_launch_description():
                 'loop_rate_hz': 50.0,
                 'smoothing_algorithm': 'smootherstep',
                 'smoothing_factor': 0.15,
-                'i2c_address': 0x40,
-                'joint_channel_map': [
-                    'joint1:0',
-                    'joint2:1',
-                    'joint3:2',
-                    'joint4:3',
-                    'joint5:4',
-                    'joint6:5',
-                ],
-                'servo_offsets': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                'i2c_address': 64,  # 0x40 as int
+                'joint1_channel': 0,
+                'joint2_channel': 1,
+                'joint3_channel': 2,
+                'joint4_channel': 3,
+                'joint5_channel': 4,
+                'joint6_channel': 5,
+                'joint1_offset': 0.0,
+                'joint2_offset': 0.0,
+                'joint3_offset': 0.0,
+                'joint4_offset': 0.0,
+                'joint5_offset': 0.0,
+                'joint6_offset': 0.0,
             },
-            {'use_sim_time': use_sim_time},  # LaunchConfiguration must be separate
+            {'use_sim_time': use_sim_time},
         ],
         condition=IfCondition(use_hardware)
     )
@@ -279,7 +366,7 @@ def generate_launch_description():
         use_rviz_arg,
         use_hardware_arg,
 
-        # Nodes (order matters for TF tree)
+        # Nodes
         robot_state_publisher_node,
         joint_state_publisher_node,
         move_group_node,
