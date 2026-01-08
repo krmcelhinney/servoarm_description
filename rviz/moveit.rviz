@@ -7,9 +7,12 @@ Panels:
         - /MotionPlanning1
         - /MotionPlanning1/Planning Request1
         - /MotionPlanning1/Planned Path1
+        - /MotionPlanning1/Scene Robot1
       Splitter Ratio: 0.5
   - Class: rviz_common/Views
     Name: Views
+  - Class: rviz_common/Tool Properties
+    Name: Tool Properties
 
 Visualization Manager:
   Class: ""
@@ -18,7 +21,7 @@ Visualization Manager:
       Name: Grid
       Enabled: true
       Value: true
-      Cell Size: 0.5
+      Cell Size: 0.1
       Color: 160; 160; 164
       Line Style:
         Line Width: 0.03
@@ -29,7 +32,7 @@ Visualization Manager:
         Y: 0
         Z: 0
       Plane: XY
-      Plane Cell Count: 10
+      Plane Cell Count: 20
       Reference Frame: <Fixed Frame>
 
     - Class: rviz_default_plugins/TF
@@ -39,7 +42,7 @@ Visualization Manager:
       Frame Timeout: 15
       Frames:
         All Enabled: true
-      Marker Scale: 0.2
+      Marker Scale: 0.1
       Show Arrows: true
       Show Axes: true
       Show Names: false
@@ -61,16 +64,16 @@ Visualization Manager:
         Center:
           X: 0
           Y: 0
-          Z: 0
+          Z: 0.15
         Size:
-          X: 4
-          Y: 4
-          Z: 4
+          X: 2
+          Y: 2
+          Z: 2
       Planning Request:
         Colliding Link Color: 255; 0; 0
         Goal State Alpha: 1
         Goal State Color: 250; 128; 0
-        Interactive Marker Size: 0.15
+        Interactive Marker Size: 0.2
         Joint Violation Color: 255; 0; 255
         Planning Group: arm
         Query Goal State: true
@@ -78,6 +81,13 @@ Visualization Manager:
         Show Workspace: false
         Start State Alpha: 1
         Start State Color: 0; 255; 0
+      Planning Metrics:
+        Payload: 1.0
+        Show Joint Torques: false
+        Show Manipulability: false
+        Show Manipulability Index: false
+        Show Weight Limit: false
+        TextHeight: 0.08
       Planned Path:
         Color Enabled: false
         Interrupt Display: false
@@ -93,7 +103,7 @@ Visualization Manager:
         Show Robot Collision: false
         Show Robot Visual: true
         Show Trail: false
-        State Display Time: 0.05
+        State Display Time: 0.05s
         Trail Step Size: 1
         Trajectory Topic: /display_planned_path
         Use Sim Time: false
@@ -136,7 +146,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 3.0
+      Distance: 1.5
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.06
         Stereo Focal Distance: 1
@@ -145,13 +155,13 @@ Visualization Manager:
       Focal Point:
         X: 0
         Y: 0
-        Z: 0.5
+        Z: 0.2
       Focal Shape Fixed Size: true
       Focal Shape Size: 0.05
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.01
-      Pitch: 0.5
+      Pitch: 0.4
       Target Frame: <Fixed Frame>
       Value: Orbit (rviz_default_plugins)
       Yaw: 0.785
@@ -160,8 +170,8 @@ Visualization Manager:
 Window Geometry:
   Displays:
     collapsed: false
-  Height: 900
-  Width: 1400
+  Height: 1000
+  Width: 1600
   X: 50
   Y: 50
   MotionPlanning:

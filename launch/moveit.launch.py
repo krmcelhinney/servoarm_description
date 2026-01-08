@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-MoveIt 2 Launch File for 6DOF Servo Arm
+MoveIt 2 Launch File for 6DOF Servo Arm (ROS 2 Jazzy Compatible)
 
 This launch file starts:
 1. robot_state_publisher - Publishes robot URDF and TF
-2. move_group - MoveIt motion planning node
+2. move_group - MoveIt motion planning with OMPL
 3. rviz2 - Visualization with Interactive Markers
 4. servo_driver - Hardware control with smoothing (optional)
 
@@ -17,22 +17,21 @@ import os
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition
-from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
-from launch_ros.substitutions import FindPackageShare
 
 
-def load_yaml(package_name, file_path):
-    """Load a YAML file from a package."""
+def load_yaml(package_name: str, file_path: str) -> dict:
+    """Load a YAML file from a package share directory."""
     package_path = get_package_share_directory(package_name)
     absolute_file_path = os.path.join(package_path, file_path)
     try:
         with open(absolute_file_path, 'r') as file:
-            return yaml.safe_load(file)
+            return yaml.safe_load(file) or {}
     except Exception as e:
-        print(f"Error loading {absolute_file_path}: {e}")
+        print(f"[WARN] Error loading {absolute_file_path}: {e}")
         return {}
 
 
@@ -55,47 +54,95 @@ def generate_launch_description():
     with open(srdf_file, 'r') as f:
         robot_description_semantic_content = f.read()
 
+    # Load raw YAML configurations
+    kinematics_yaml = load_yaml('servoarm_description', 'config/moveit/kinematics.yaml')
+    joint_limits_yaml = load_yaml('servoarm_description', 'config/moveit/joint_limits.yaml')
+    ompl_yaml = load_yaml('servoarm_description', 'config/moveit/ompl_planning.yaml')
+
+    # =========================================================================
+    # CRITICAL: MoveIt 2 Jazzy Parameter Structure
+    # Parameters must be namespaced correctly for move_group to load them
+    # =========================================================================
+
     # Robot description parameters
     robot_description = {'robot_description': robot_description_content}
     robot_description_semantic = {'robot_description_semantic': robot_description_semantic_content}
 
-    # Load MoveIt configuration files
-    kinematics_yaml = load_yaml('servoarm_description', 'config/moveit/kinematics.yaml')
-    joint_limits_yaml = load_yaml('servoarm_description', 'config/moveit/joint_limits.yaml')
-    ompl_planning_yaml = load_yaml('servoarm_description', 'config/moveit/ompl_planning.yaml')
-    moveit_controllers_yaml = load_yaml('servoarm_description', 'config/moveit/moveit_controllers.yaml')
+    # Kinematics - must be under 'robot_description_kinematics' namespace
+    robot_description_kinematics = {'robot_description_kinematics': kinematics_yaml}
 
-    # Planning configuration
-    planning_config = {
-        'move_group': {
+    # Joint limits - must be under 'robot_description_planning' namespace
+    robot_description_planning = {
+        'robot_description_planning': joint_limits_yaml
+    }
+
+    # OMPL Planning Pipeline Configuration
+    # This is the critical structure for MoveIt 2 Jazzy
+    ompl_planning_pipeline_config = {
+        'planning_pipelines': ['ompl'],
+        'default_planning_pipeline': 'ompl',
+        'ompl': {
             'planning_plugin': 'ompl_interface/OMPLPlanner',
-            'request_adapters': 'default_planner_request_adapters/AddTimeOptimalParameterization '
-                               'default_planner_request_adapters/ResolveConstraintFrames '
-                               'default_planner_request_adapters/FixWorkspaceBounds '
-                               'default_planner_request_adapters/FixStartStateBounds '
-                               'default_planner_request_adapters/FixStartStateCollision '
-                               'default_planner_request_adapters/FixStartStatePathConstraints',
+            'request_adapters': (
+                'default_planning_request_adapters/ResolveConstraintFrames '
+                'default_planning_request_adapters/ValidateWorkspaceBounds '
+                'default_planning_request_adapters/CheckStartStateBounds '
+                'default_planning_request_adapters/CheckStartStateCollision'
+            ),
+            'response_adapters': (
+                'default_planning_response_adapters/AddTimeOptimalParameterization '
+                'default_planning_response_adapters/ValidateSolution '
+                'default_planning_response_adapters/DisplayMotionPath'
+            ),
             'start_state_max_bounds_error': 0.1,
         }
     }
 
-    # Trajectory execution configuration
+    # Merge OMPL planner configurations into the ompl namespace
+    if ompl_yaml:
+        ompl_planning_pipeline_config['ompl'].update(ompl_yaml)
+
+    # Trajectory execution parameters
     trajectory_execution = {
-        'moveit_manage_controllers': True,
+        'moveit_manage_controllers': False,
         'trajectory_execution.allowed_execution_duration_scaling': 1.2,
         'trajectory_execution.allowed_goal_duration_margin': 0.5,
         'trajectory_execution.allowed_start_tolerance': 0.01,
+        'trajectory_execution.execution_duration_monitoring': False,
     }
 
-    # Planning scene monitor configuration
-    planning_scene_monitor = {
+    # Planning scene monitor - CRITICAL for Interactive Markers
+    planning_scene_monitor_parameters = {
         'publish_planning_scene': True,
         'publish_geometry_updates': True,
         'publish_state_updates': True,
         'publish_transforms_updates': True,
+        'publish_robot_description': True,
+        'publish_robot_description_semantic': True,
     }
 
-    # Declare launch arguments
+    # Move group capabilities - enable all features
+    move_group_capabilities = {
+        'capabilities': (
+            'move_group/MoveGroupCartesianPathService '
+            'move_group/MoveGroupExecuteTrajectoryAction '
+            'move_group/MoveGroupKinematicsService '
+            'move_group/MoveGroupMoveAction '
+            'move_group/MoveGroupPickPlaceAction '
+            'move_group/MoveGroupPlanService '
+            'move_group/MoveGroupQueryPlannersService '
+            'move_group/MoveGroupStateValidationService '
+            'move_group/MoveGroupGetPlanningSceneService'
+        ),
+    }
+
+    # Sensor parameters (empty for now, but required structure)
+    sensors_3d = {'sensors': []}
+
+    # =========================================================================
+    # Launch Arguments
+    # =========================================================================
+
     use_sim_time_arg = DeclareLaunchArgument(
         'use_sim_time',
         default_value='false',
@@ -119,6 +166,10 @@ def generate_launch_description():
     use_rviz = LaunchConfiguration('use_rviz')
     use_hardware = LaunchConfiguration('use_hardware')
 
+    # =========================================================================
+    # Nodes
+    # =========================================================================
+
     # Robot State Publisher
     robot_state_publisher_node = Node(
         package='robot_state_publisher',
@@ -131,44 +182,7 @@ def generate_launch_description():
         ]
     )
 
-    # Move Group Node
-    move_group_node = Node(
-        package='moveit_ros_move_group',
-        executable='move_group',
-        name='move_group',
-        output='screen',
-        parameters=[
-            robot_description,
-            robot_description_semantic,
-            kinematics_yaml,
-            ompl_planning_yaml,
-            joint_limits_yaml,
-            moveit_controllers_yaml,
-            trajectory_execution,
-            planning_scene_monitor,
-            planning_config,
-            {'use_sim_time': use_sim_time},
-        ],
-    )
-
-    # RViz2 with MoveIt configuration
-    rviz_node = Node(
-        package='rviz2',
-        executable='rviz2',
-        name='rviz2',
-        output='screen',
-        arguments=['-d', rviz_config],
-        parameters=[
-            robot_description,
-            robot_description_semantic,
-            kinematics_yaml,
-            {'use_sim_time': use_sim_time},
-        ],
-        condition=IfCondition(use_rviz)
-    )
-
-    # Joint State Publisher (provides initial joint states)
-    # MoveIt will take over joint state publishing during planning
+    # Joint State Publisher - publishes /joint_states for planning
     joint_state_publisher_node = Node(
         package='joint_state_publisher',
         executable='joint_state_publisher',
@@ -180,7 +194,47 @@ def generate_launch_description():
         ]
     )
 
-    # Servo Driver Node with Smoothing
+    # Move Group Node - the heart of MoveIt 2
+    # All parameters must be passed as a single merged dictionary
+    move_group_params = {}
+    move_group_params.update(robot_description)
+    move_group_params.update(robot_description_semantic)
+    move_group_params.update(robot_description_kinematics)
+    move_group_params.update(robot_description_planning)
+    move_group_params.update(ompl_planning_pipeline_config)
+    move_group_params.update(trajectory_execution)
+    move_group_params.update(planning_scene_monitor_parameters)
+    move_group_params.update(move_group_capabilities)
+    move_group_params.update(sensors_3d)
+    move_group_params['use_sim_time'] = use_sim_time
+
+    move_group_node = Node(
+        package='moveit_ros_move_group',
+        executable='move_group',
+        name='move_group',
+        output='screen',
+        parameters=[move_group_params],
+    )
+
+    # RViz2 with MoveIt configuration
+    # RViz also needs robot_description and kinematics for IK queries
+    rviz_params = {}
+    rviz_params.update(robot_description)
+    rviz_params.update(robot_description_semantic)
+    rviz_params.update(robot_description_kinematics)
+    rviz_params['use_sim_time'] = use_sim_time
+
+    rviz_node = Node(
+        package='rviz2',
+        executable='rviz2',
+        name='rviz2',
+        output='screen',
+        arguments=['-d', rviz_config],
+        parameters=[rviz_params],
+        condition=IfCondition(use_rviz)
+    )
+
+    # Servo Driver Node with Smoothing (optional hardware control)
     servo_driver_node = Node(
         package='servoarm_description',
         executable='servo_driver',
@@ -188,14 +242,11 @@ def generate_launch_description():
         output='screen',
         parameters=[{
             'use_sim_time': use_sim_time,
-            # Smoothing parameters
-            'max_step_degrees': 0.5,          # Max degrees per loop iteration
-            'loop_rate_hz': 50.0,             # Control loop frequency
-            'smoothing_algorithm': 'smoothstep',  # 'linear', 'smoothstep', 'exponential'
-            'smoothing_factor': 0.15,         # For exponential smoothing
-            # Hardware parameters
+            'max_step_degrees': 0.5,
+            'loop_rate_hz': 50.0,
+            'smoothing_algorithm': 'smootherstep',
+            'smoothing_factor': 0.15,
             'i2c_address': 0x40,
-            # Joint mapping
             'joint_channel_map': [
                 'joint1:0',
                 'joint2:1',
@@ -215,7 +266,7 @@ def generate_launch_description():
         use_rviz_arg,
         use_hardware_arg,
 
-        # Nodes
+        # Nodes (order matters for TF tree)
         robot_state_publisher_node,
         joint_state_publisher_node,
         move_group_node,
