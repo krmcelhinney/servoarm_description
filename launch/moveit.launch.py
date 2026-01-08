@@ -2,10 +2,8 @@
 """
 MoveIt 2 Launch File for 6DOF Servo Arm (ROS 2 Jazzy)
 
-CRITICAL: This launch file uses the correct MoveIt 2 Jazzy parameter structure:
-- planning_pipelines MUST be a list ['ompl']
-- OMPL config loaded under 'ompl' namespace
-- YAML files loaded with proper structure
+CRITICAL FIX: planning_pipelines must be explicitly typed as string array
+using proper ROS 2 parameter handling.
 
 Usage:
     ros2 launch servoarm_description moveit.launch.py
@@ -20,7 +18,6 @@ from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
-from launch_ros.parameter_descriptions import ParameterValue
 
 
 def load_yaml(package_name: str, file_path: str) -> dict:
@@ -56,30 +53,67 @@ def generate_launch_description():
     # Load YAML configurations
     kinematics_yaml = load_yaml('servoarm_description', 'config/moveit/kinematics.yaml')
     joint_limits_yaml = load_yaml('servoarm_description', 'config/moveit/joint_limits.yaml')
-    ompl_planning_yaml = load_yaml('servoarm_description', 'config/moveit/ompl_planning.yaml')
 
     # =========================================================================
-    # MoveIt 2 Jazzy Parameter Structure (CRITICAL)
+    # MoveIt 2 Jazzy Parameter Structure
+    # CRITICAL: All parameters must be properly typed
     # =========================================================================
 
     # Robot description
     robot_description = {'robot_description': robot_description_content}
     robot_description_semantic = {'robot_description_semantic': robot_description_semantic_content}
 
-    # Kinematics configuration (under robot_description_kinematics namespace)
+    # Kinematics configuration
     robot_description_kinematics = {'robot_description_kinematics': kinematics_yaml}
 
-    # Joint limits (under robot_description_planning namespace)
+    # Joint limits
     robot_description_planning = {'robot_description_planning': joint_limits_yaml}
 
-    # OMPL Planning Pipeline - THIS IS THE CRITICAL PART
-    # MoveIt 2 expects planning_pipelines as a list AND the pipeline config under its name
+    # OMPL Planning Pipeline Configuration
+    # CRITICAL: Build this structure carefully - NO YAML loading for OMPL
+    # The planning_pipelines MUST be a proper list
     ompl_planning_pipeline_config = {
-        # MUST be a list - MoveIt 2 iterates over this
+        # This MUST be a list for MoveIt 2 to call as_string_array()
         'planning_pipelines': ['ompl'],
         'default_planning_pipeline': 'ompl',
-        # The OMPL config goes under the 'ompl' key
-        'ompl': ompl_planning_yaml,
+        # OMPL namespace configuration
+        'ompl.planning_plugin': 'ompl_interface/OMPLPlanner',
+        'ompl.request_adapters': 'default_planning_request_adapters/ResolveConstraintFrames default_planning_request_adapters/ValidateWorkspaceBounds default_planning_request_adapters/CheckStartStateBounds default_planning_request_adapters/CheckStartStateCollision',
+        'ompl.response_adapters': 'default_planning_response_adapters/AddTimeOptimalParameterization default_planning_response_adapters/ValidateSolution default_planning_response_adapters/DisplayMotionPath',
+        'ompl.start_state_max_bounds_error': 0.1,
+        # Planner configurations - using dot notation for nesting
+        'ompl.planner_configs.RRTConnect.type': 'geometric::RRTConnect',
+        'ompl.planner_configs.RRTConnect.range': 0.0,
+        'ompl.planner_configs.RRTstar.type': 'geometric::RRTstar',
+        'ompl.planner_configs.RRTstar.range': 0.0,
+        'ompl.planner_configs.RRTstar.goal_bias': 0.05,
+        'ompl.planner_configs.PRM.type': 'geometric::PRM',
+        'ompl.planner_configs.PRM.max_nearest_neighbors': 10,
+        'ompl.planner_configs.EST.type': 'geometric::EST',
+        'ompl.planner_configs.EST.range': 0.0,
+        'ompl.planner_configs.EST.goal_bias': 0.05,
+        'ompl.planner_configs.KPIECE.type': 'geometric::KPIECE',
+        'ompl.planner_configs.KPIECE.range': 0.0,
+        'ompl.planner_configs.KPIECE.goal_bias': 0.05,
+        'ompl.planner_configs.KPIECE.border_fraction': 0.9,
+        # Group configurations - arm
+        'ompl.arm.default_planner_config': 'RRTConnect',
+        'ompl.arm.planner_configs': ['RRTConnect', 'RRTstar', 'PRM', 'EST', 'KPIECE'],
+        'ompl.arm.projection_evaluator': 'joints(joint1,joint2,joint3)',
+        'ompl.arm.longest_valid_segment_fraction': 0.005,
+        'ompl.arm.enforce_joint_model_state_space': True,
+        # Group configurations - gripper
+        'ompl.gripper.default_planner_config': 'RRTConnect',
+        'ompl.gripper.planner_configs': ['RRTConnect'],
+        'ompl.gripper.projection_evaluator': 'joints(joint6)',
+        'ompl.gripper.longest_valid_segment_fraction': 0.01,
+        'ompl.gripper.enforce_joint_model_state_space': True,
+        # Group configurations - arm_with_gripper
+        'ompl.arm_with_gripper.default_planner_config': 'RRTConnect',
+        'ompl.arm_with_gripper.planner_configs': ['RRTConnect', 'RRTstar', 'PRM'],
+        'ompl.arm_with_gripper.projection_evaluator': 'joints(joint1,joint2,joint3)',
+        'ompl.arm_with_gripper.longest_valid_segment_fraction': 0.005,
+        'ompl.arm_with_gripper.enforce_joint_model_state_space': True,
     }
 
     # Planning scene monitor options
@@ -92,7 +126,7 @@ def generate_launch_description():
         'publish_robot_description_semantic': True,
     }
 
-    # Trajectory execution (disabled for now - no controller)
+    # Trajectory execution (disabled - no controller)
     trajectory_execution_params = {
         'moveit_manage_controllers': False,
         'trajectory_execution.allowed_execution_duration_scaling': 1.2,
@@ -101,7 +135,7 @@ def generate_launch_description():
         'trajectory_execution.execution_duration_monitoring': False,
     }
 
-    # Move group capabilities
+    # Move group capabilities - as string (not array)
     move_group_capabilities = {
         'capabilities': 'move_group/MoveGroupCartesianPathService move_group/MoveGroupExecuteTrajectoryAction move_group/MoveGroupKinematicsService move_group/MoveGroupMoveAction move_group/MoveGroupPickPlaceAction move_group/MoveGroupPlanService move_group/MoveGroupQueryPlannersService move_group/MoveGroupStateValidationService move_group/MoveGroupGetPlanningSceneService',
     }
@@ -148,7 +182,7 @@ def generate_launch_description():
         ]
     )
 
-    # Joint State Publisher (provides /joint_states)
+    # Joint State Publisher
     joint_state_publisher_node = Node(
         package='joint_state_publisher',
         executable='joint_state_publisher',
@@ -160,8 +194,8 @@ def generate_launch_description():
         ]
     )
 
-    # Move Group Node - the core of MoveIt 2
-    # Parameters are passed as a list of dicts
+    # Move Group Node
+    # Pass each parameter dict separately to ensure proper typing
     move_group_node = Node(
         package='moveit_ros_move_group',
         executable='move_group',
@@ -197,6 +231,7 @@ def generate_launch_description():
     )
 
     # Servo Driver Node (optional)
+    # FIXED: Changed smootherstep to smoothstep
     servo_driver_node = Node(
         package='servoarm_description',
         executable='servo_driver',
@@ -206,7 +241,7 @@ def generate_launch_description():
             {
                 'max_step_degrees': 0.5,
                 'loop_rate_hz': 50.0,
-                'smoothing_algorithm': 'smootherstep',
+                'smoothing_algorithm': 'smoothstep',  # FIXED: was smootherstep
                 'smoothing_factor': 0.15,
                 'i2c_address': 64,
                 'joint1_channel': 0,
