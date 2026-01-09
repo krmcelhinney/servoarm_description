@@ -9,11 +9,15 @@ Launches the complete robot system including:
 - Optional RViz visualization
 
 Use this launch file for running on Raspberry Pi with real hardware.
+
+Features:
+- Proper parameter type handling
+- Configurable I2C settings
+- Emergency stop topic support
 """
 
-import os
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition
 from launch.substitutions import (
     Command, FindExecutable, LaunchConfiguration, PathJoinSubstitution
@@ -29,7 +33,7 @@ def generate_launch_description():
     # Launch arguments
     simulation_mode_arg = DeclareLaunchArgument(
         "simulation_mode",
-        default_value="false",
+        default_value="true",
         description="Run in simulation mode (no real hardware)"
     )
 
@@ -41,8 +45,8 @@ def generate_launch_description():
 
     i2c_address_arg = DeclareLaunchArgument(
         "i2c_address",
-        default_value="64",  # 0x40 in decimal
-        description="I2C address for PCA9685 (decimal)"
+        default_value="64",
+        description="I2C address for PCA9685 (decimal, 64 = 0x40)"
     )
 
     use_rviz_arg = DeclareLaunchArgument(
@@ -65,6 +69,7 @@ def generate_launch_description():
     robot_state_publisher = Node(
         package="robot_state_publisher",
         executable="robot_state_publisher",
+        name="robot_state_publisher",
         output="screen",
         parameters=[robot_description]
     )
@@ -96,7 +101,8 @@ def generate_launch_description():
         parameters=[{
             "link_lengths": [0.05, 0.08, 0.10, 0.10, 0.05, 0.08],
             "max_velocity": 1.0,
-            "trajectory_time": 2.0
+            "trajectory_time": 2.0,
+            "enable_ik_validation": True
         }]
     )
 
@@ -104,6 +110,7 @@ def generate_launch_description():
     rviz = Node(
         package="rviz2",
         executable="rviz2",
+        name="rviz2",
         arguments=[
             "-d", PathJoinSubstitution([pkg_share, "rviz", "robot.rviz"])
         ],

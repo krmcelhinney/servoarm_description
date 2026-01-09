@@ -1,5 +1,5 @@
 # ROS 2 Control configuration for ServoArm
-# Compatible with ros2_control and MoveIt 2
+# Compatible with ros2_control and MoveIt 2 (ROS 2 Jazzy)
 
 controller_manager:
   ros__parameters:
@@ -12,7 +12,7 @@ controller_manager:
       type: joint_trajectory_controller/JointTrajectoryController
 
     gripper_controller:
-      type: position_controllers/GripperActionController
+      type: joint_trajectory_controller/JointTrajectoryController
 
 joint_state_broadcaster:
   ros__parameters:
@@ -42,15 +42,35 @@ arm_controller:
       - velocity
     open_loop_control: true
     allow_partial_joints_goal: false
+    action_monitor_rate: 20.0
     constraints:
       stopped_velocity_tolerance: 0.01
       goal_time: 0.0
+      joint_1:
+        goal: 0.05
+      joint_2:
+        goal: 0.05
+      joint_3:
+        goal: 0.05
+      joint_4:
+        goal: 0.05
+      joint_5:
+        goal: 0.05
 
 gripper_controller:
   ros__parameters:
-    joint: gripper_left_joint
+    joints:
+      - gripper_left_joint
+    command_interfaces:
+      - position
+    state_interfaces:
+      - position
+      - velocity
+    open_loop_control: true
+    allow_partial_joints_goal: false
     action_monitor_rate: 20.0
-    goal_tolerance: 0.002
-    max_effort: 0.5
-    stall_velocity_threshold: 0.001
-    stall_timeout: 1.0
+    constraints:
+      stopped_velocity_tolerance: 0.001
+      goal_time: 0.0
+      gripper_left_joint:
+        goal: 0.002

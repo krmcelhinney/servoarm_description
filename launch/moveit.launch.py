@@ -8,6 +8,10 @@ Launches MoveIt 2 move_group with:
 - RViz with MoveIt plugin
 
 Compatible with ROS 2 Jazzy.
+
+Features:
+- Proper error handling for file loading
+- Configurable planning parameters
 """
 
 import os
@@ -23,15 +27,35 @@ from launch_ros.substitutions import FindPackageShare
 from ament_index_python.packages import get_package_share_directory
 
 
-def load_yaml(package_name, file_path):
-    """Load a YAML file from a package."""
-    package_path = get_package_share_directory(package_name)
-    absolute_file_path = os.path.join(package_path, file_path)
+def load_yaml(package_name: str, file_path: str) -> dict:
+    """Load a YAML file from a package with error handling."""
     try:
+        package_path = get_package_share_directory(package_name)
+        absolute_file_path = os.path.join(package_path, file_path)
+
+        if not os.path.exists(absolute_file_path):
+            print(f"Warning: YAML file not found: {absolute_file_path}")
+            return {}
+
         with open(absolute_file_path, "r") as file:
-            return yaml.safe_load(file)
-    except Exception:
+            content = yaml.safe_load(file)
+            return content if content else {}
+    except Exception as e:
+        print(f"Error loading YAML file {file_path}: {e}")
         return {}
+
+
+def load_file(package_name: str, file_path: str) -> str:
+    """Load a file as string from a package."""
+    try:
+        package_path = get_package_share_directory(package_name)
+        absolute_file_path = os.path.join(package_path, file_path)
+
+        with open(absolute_file_path, "r") as file:
+            return file.read()
+    except Exception as e:
+        print(f"Error loading file {file_path}: {e}")
+        return ""
 
 
 def generate_launch_description():
@@ -62,12 +86,9 @@ def generate_launch_description():
 
     robot_description = {"robot_description": robot_description_content}
 
-    # Load SRDF
-    srdf_path = os.path.join(pkg_path, "config", "servoarm.srdf")
-    with open(srdf_path, "r") as srdf_file:
-        robot_description_semantic = {
-            "robot_description_semantic": srdf_file.read()
-        }
+    # Load SRDF with error handling
+    srdf_content = load_file("servoarm_description", "config/servoarm.srdf")
+    robot_description_semantic = {"robot_description_semantic": srdf_content}
 
     # Load configurations
     kinematics_yaml = load_yaml("servoarm_description", "config/moveit/kinematics.yaml")
@@ -105,6 +126,7 @@ def generate_launch_description():
     robot_state_publisher = Node(
         package="robot_state_publisher",
         executable="robot_state_publisher",
+        name="robot_state_publisher",
         output="screen",
         parameters=[robot_description]
     )
@@ -113,6 +135,7 @@ def generate_launch_description():
     move_group = Node(
         package="moveit_ros_move_group",
         executable="move_group",
+        name="move_group",
         output="screen",
         parameters=[move_group_params],
     )
@@ -121,6 +144,7 @@ def generate_launch_description():
     joint_state_publisher = Node(
         package="joint_state_publisher_gui",
         executable="joint_state_publisher_gui",
+        name="joint_state_publisher_gui",
         output="screen"
     )
 
@@ -129,6 +153,7 @@ def generate_launch_description():
     rviz = Node(
         package="rviz2",
         executable="rviz2",
+        name="rviz2",
         arguments=["-d", rviz_config_file],
         parameters=[
             robot_description,

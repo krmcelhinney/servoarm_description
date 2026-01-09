@@ -4,9 +4,12 @@ Display Launch File for ServoArm
 
 Launches robot state publisher, joint state publisher GUI, and RViz
 for visualization without MoveIt.
+
+Features:
+- Configurable joint state publisher (with/without GUI)
+- Custom RViz configuration support
 """
 
-import os
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition, UnlessCondition

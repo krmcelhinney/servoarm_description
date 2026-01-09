@@ -8,15 +8,15 @@ Launches the complete ROS 2 Control stack:
 - Joint state broadcaster
 - Joint trajectory controller
 - Gripper controller
+
+Features:
+- Delayed controller spawning for proper initialization
+- Configurable fake/real hardware
 """
 
-import os
 from launch import LaunchDescription
-from launch.actions import (
-    DeclareLaunchArgument, RegisterEventHandler, TimerAction
-)
+from launch.actions import DeclareLaunchArgument, TimerAction
 from launch.conditions import IfCondition
-from launch.event_handlers import OnProcessStart
 from launch.substitutions import (
     Command, FindExecutable, LaunchConfiguration, PathJoinSubstitution
 )
