@@ -1,57 +1,53 @@
-# MoveIt 2 Configuration for Servo Arm
-# Main configuration file that aggregates all settings
+# Main MoveIt 2 configuration for ServoArm
+# ROS 2 Jazzy compatible
 
-# Planning Scene Monitor
-planning_scene_monitor_options:
-  name: planning_scene_monitor
-  robot_description: robot_description
-  joint_state_topic: /joint_states
-  attached_collision_object_topic: /attached_collision_object
-  publish_planning_scene_topic: /publish_planning_scene
-  monitored_planning_scene_topic: /monitored_planning_scene
-  wait_for_initial_state_timeout: 10.0
-
-# Planning Configuration
-planning:
-  # Planning pipeline to use
-  pipeline: ompl
-  # Planning request adapter configuration
-  request_adapters: >-
-    default_planning_request_adapters/ResolveConstraintFrames
-    default_planning_request_adapters/ValidateWorkspaceBounds
-    default_planning_request_adapters/CheckStartStateBounds
-    default_planning_request_adapters/CheckStartStateCollision
-  # Response adapters
-  response_adapters: >-
-    default_planning_response_adapters/AddTimeOptimalParameterization
-    default_planning_response_adapters/ValidateSolution
-    default_planning_response_adapters/DisplayMotionPath
-
-# Trajectory Execution
-trajectory_execution:
-  allowed_execution_duration_scaling: 1.2
-  allowed_goal_duration_margin: 0.5
-  allowed_start_tolerance: 0.01
-  execution_duration_monitoring: true
-  wait_for_trajectory_completion: true
-
-# Move Group Capabilities
 move_group:
-  # Capabilities to load
-  capabilities: >-
-    move_group/MoveGroupCartesianPathService
-    move_group/MoveGroupExecuteTrajectoryAction
-    move_group/MoveGroupKinematicsService
-    move_group/MoveGroupMoveAction
-    move_group/MoveGroupPickPlaceAction
-    move_group/MoveGroupPlanService
-    move_group/MoveGroupQueryPlannersService
-    move_group/MoveGroupStateValidationService
-    move_group/MoveGroupGetPlanningSceneService
+  ros__parameters:
+    # Planning
+    planning_scene_monitor_options:
+      name: planning_scene_monitor
+      robot_description: robot_description
+      joint_state_topic: /joint_states
+      attached_collision_object_topic: /planning_scene_monitor/attached_collision_object
+      publish_planning_scene_topic: /planning_scene_monitor/publish_planning_scene
+      monitored_planning_scene_topic: /planning_scene_monitor/monitored_planning_scene
+      wait_for_initial_state_timeout: 10.0
 
-# Sensor Configuration (empty for now, no depth camera)
-sensors_3d: {}
+    # Capabilities
+    capabilities: >
+      move_group/MoveGroupCartesianPathService
+      move_group/MoveGroupExecuteTrajectoryAction
+      move_group/MoveGroupKinematicsService
+      move_group/MoveGroupMoveAction
+      move_group/MoveGroupPickPlaceAction
+      move_group/MoveGroupPlanService
+      move_group/MoveGroupQueryPlannersService
+      move_group/MoveGroupStateValidationService
+      move_group/MoveGroupGetPlanningSceneService
 
-# Self-collision checking
-self_collision:
-  enable_collision_checking: true
+    # Execution
+    moveit_manage_controllers: true
+    trajectory_execution:
+      allowed_execution_duration_scaling: 1.2
+      allowed_goal_duration_margin: 0.5
+      allowed_start_tolerance: 0.01
+
+    # Planning
+    planning_pipelines:
+      pipeline_names:
+        - ompl
+    default_planning_pipeline: ompl
+
+    plan_request_params:
+      planning_attempts: 10
+      planning_time: 5.0
+      max_velocity_scaling_factor: 0.5
+      max_acceleration_scaling_factor: 0.5
+
+    # Sensor settings (for octomap)
+    sensors: []
+
+robot_description_planning:
+  ros__parameters:
+    default_velocity_scaling_factor: 0.5
+    default_acceleration_scaling_factor: 0.5

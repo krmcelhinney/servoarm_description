@@ -1,69 +1,93 @@
-# OMPL Planning Configuration for MoveIt 2 Jazzy
-# This file MUST be loaded into the 'ompl' namespace
+# OMPL Planning configuration for ServoArm
+# ROS 2 Jazzy / MoveIt 2 compatible
 
-planning_plugin: ompl_interface/OMPLPlanner
-request_adapters: >-
-  default_planning_request_adapters/ResolveConstraintFrames
-  default_planning_request_adapters/ValidateWorkspaceBounds
-  default_planning_request_adapters/CheckStartStateBounds
-  default_planning_request_adapters/CheckStartStateCollision
-response_adapters: >-
-  default_planning_response_adapters/AddTimeOptimalParameterization
-  default_planning_response_adapters/ValidateSolution
-  default_planning_response_adapters/DisplayMotionPath
-start_state_max_bounds_error: 0.1
+planning_plugins:
+  - ompl_interface/OMPLPlanner
 
-# Planner configurations
-planner_configs:
-  RRTConnect:
-    type: geometric::RRTConnect
-    range: 0.0
-  RRTstar:
-    type: geometric::RRTstar
-    range: 0.0
-    goal_bias: 0.05
-  PRM:
-    type: geometric::PRM
-    max_nearest_neighbors: 10
-  EST:
-    type: geometric::EST
-    range: 0.0
-    goal_bias: 0.05
-  KPIECE:
-    type: geometric::KPIECE
-    range: 0.0
-    goal_bias: 0.05
-    border_fraction: 0.9
+request_adapters:
+  - default_planning_request_adapters/ResolveConstraintFrames
+  - default_planning_request_adapters/ValidateWorkspaceBounds
+  - default_planning_request_adapters/CheckStartStateBounds
+  - default_planning_request_adapters/CheckStartStateCollision
 
-# Group: arm (joint1-joint5, base_link to clawbase)
-arm:
-  default_planner_config: RRTConnect
+response_adapters:
+  - default_planning_response_adapters/AddTimeOptimalParameterization
+  - default_planning_response_adapters/ValidateSolution
+  - default_planning_response_adapters/DisplayMotionPath
+
+ompl:
+  planning_plugins:
+    - ompl_interface/OMPLPlanner
+
+  arm:
+    default_planner_config: RRTConnect
+    planner_configs:
+      - RRTConnect
+      - RRT
+      - PRM
+      - EST
+      - BKPIECE
+      - KPIECE
+      - LBKPIECE
+      - SBL
+    projection_evaluator: joints(joint_1,joint_2)
+    longest_valid_segment_fraction: 0.01
+
+  gripper:
+    default_planner_config: RRTConnect
+    planner_configs:
+      - RRTConnect
+
+  # Planner configurations
   planner_configs:
-    - RRTConnect
-    - RRTstar
-    - PRM
-    - EST
-    - KPIECE
-  projection_evaluator: joints(joint1,joint2,joint3)
-  longest_valid_segment_fraction: 0.005
-  enforce_joint_model_state_space: true
+    RRTConnect:
+      type: geometric::RRTConnect
+      range: 0.0
 
-# Group: gripper (joint6)
-gripper:
-  default_planner_config: RRTConnect
-  planner_configs:
-    - RRTConnect
-  projection_evaluator: joints(joint6)
-  longest_valid_segment_fraction: 0.01
-  enforce_joint_model_state_space: true
+    RRT:
+      type: geometric::RRT
+      range: 0.0
+      goal_bias: 0.05
 
-# Group: arm_with_gripper (full robot)
-arm_with_gripper:
-  default_planner_config: RRTConnect
-  planner_configs:
-    - RRTConnect
-    - RRTstar
-    - PRM
-  projection_evaluator: joints(joint1,joint2,joint3)
-  longest_valid_segment_fraction: 0.005
-  enforce_joint_model_state_space: true
+    PRM:
+      type: geometric::PRM
+      max_nearest_neighbors: 10
+
+    PRMstar:
+      type: geometric::PRMstar
+
+    EST:
+      type: geometric::EST
+      range: 0.0
+      goal_bias: 0.05
+
+    BKPIECE:
+      type: geometric::BKPIECE
+      range: 0.0
+      border_fraction: 0.9
+      failed_expansion_score_factor: 0.5
+      min_valid_path_fraction: 0.5
+
+    KPIECE:
+      type: geometric::KPIECE
+      range: 0.0
+      goal_bias: 0.05
+      border_fraction: 0.9
+      failed_expansion_score_factor: 0.5
+      min_valid_path_fraction: 0.5
+
+    LBKPIECE:
+      type: geometric::LBKPIECE
+      range: 0.0
+      border_fraction: 0.9
+      min_valid_path_fraction: 0.5
+
+    SBL:
+      type: geometric::SBL
+      range: 0.0
+
+    RRTstar:
+      type: geometric::RRTstar
+      range: 0.0
+      goal_bias: 0.05
+      delay_collision_checking: 1

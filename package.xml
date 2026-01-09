@@ -2,57 +2,57 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>servoarm_description</name>
-  <version>1.0.0</version>
-  <description>
-    ROS 2 package for 6DOF servo robot arm with MoveIt 2 integration.
-    Includes URDF/meshes, PCA9685 hardware driver with motion smoothing,
-    and MoveIt configuration for interactive marker control.
-  </description>
-  <maintainer email="krmcelhinney@gmail.com">Ken McElhinney</maintainer>
+  <version>2.0.0</version>
+  <description>ROS 2 Jazzy 6-DOF Servo Arm for Raspberry Pi with MoveIt 2 support</description>
+  <maintainer email="robot@example.com">Robot Developer</maintainer>
   <license>MIT</license>
-  <author email="krmcelhinney@gmail.com">Ken McElhinney</author>
 
-  <!-- Build tool for Python packages -->
-  <buildtool_depend>ament_python</buildtool_depend>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
 
-  <!-- ROS 2 Core Dependencies -->
+  <!-- Core ROS 2 dependencies -->
   <depend>rclpy</depend>
-  <depend>sensor_msgs</depend>
+  <depend>rclcpp</depend>
   <depend>std_msgs</depend>
+  <depend>sensor_msgs</depend>
   <depend>geometry_msgs</depend>
   <depend>trajectory_msgs</depend>
+  <depend>control_msgs</depend>
 
-  <!-- Robot Description -->
-  <exec_depend>robot_state_publisher</exec_depend>
-  <exec_depend>joint_state_publisher</exec_depend>
-  <exec_depend>joint_state_publisher_gui</exec_depend>
-  <exec_depend>urdf</exec_depend>
-  <exec_depend>xacro</exec_depend>
+  <!-- Robot description -->
+  <depend>urdf</depend>
+  <depend>xacro</depend>
+  <depend>robot_state_publisher</depend>
+  <depend>joint_state_publisher</depend>
+  <depend>joint_state_publisher_gui</depend>
+
+  <!-- MoveIt 2 -->
+  <depend>moveit_ros_planning_interface</depend>
+  <depend>moveit_ros_move_group</depend>
+  <depend>moveit_kinematics</depend>
+  <depend>moveit_planners_ompl</depend>
+  <depend>moveit_simple_controller_manager</depend>
+
+  <!-- ROS 2 Control -->
+  <depend>ros2_control</depend>
+  <depend>ros2_controllers</depend>
+  <depend>controller_manager</depend>
+  <depend>joint_state_broadcaster</depend>
+  <depend>joint_trajectory_controller</depend>
 
   <!-- Visualization -->
-  <exec_depend>rviz2</exec_depend>
-  <exec_depend>rviz_default_plugins</exec_depend>
+  <depend>rviz2</depend>
+  <depend>rviz_common</depend>
+  <depend>rviz_default_plugins</depend>
 
-  <!-- MoveIt 2 Dependencies -->
-  <exec_depend>moveit_ros_move_group</exec_depend>
-  <exec_depend>moveit_ros_planning_interface</exec_depend>
-  <exec_depend>moveit_ros_visualization</exec_depend>
-  <exec_depend>moveit_kinematics</exec_depend>
-  <exec_depend>moveit_planners_ompl</exec_depend>
-  <exec_depend>moveit_simple_controller_manager</exec_depend>
-  <exec_depend>moveit_configs_utils</exec_depend>
+  <!-- Hardware interfaces -->
+  <depend>hardware_interface</depend>
 
-  <!-- Launch dependencies -->
-  <exec_depend>launch</exec_depend>
-  <exec_depend>launch_ros</exec_depend>
-
-  <!-- Test dependencies -->
-  <test_depend>ament_copyright</test_depend>
-  <test_depend>ament_flake8</test_depend>
-  <test_depend>ament_pep257</test_depend>
-  <test_depend>python3-pytest</test_depend>
+  <!-- Testing -->
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
 
   <export>
-    <build_type>ament_python</build_type>
+    <build_type>ament_cmake</build_type>
   </export>
 </package>

@@ -1,69 +1,66 @@
-# Joint limits configuration for MoveIt 2
-# These limits are used for trajectory planning and safety
-
-# Override default joint limits for safer servo operation
-# Note: max_velocity and max_acceleration are critical for smooth motion
+# Joint limits configuration for ServoArm
+# Defines velocity, acceleration, and position limits for planning
 
 joint_limits:
-  joint1:
+  joint_1:
     has_velocity_limits: true
-    max_velocity: 0.5          # rad/s - slow for safety
+    max_velocity: 1.57
     has_acceleration_limits: true
-    max_acceleration: 0.5      # rad/s^2 - smooth acceleration
+    max_acceleration: 3.14
     has_position_limits: true
-    min_position: 1.56
-    max_position: 4.68
+    min_position: -2.617
+    max_position: 2.617
 
-  joint2:
+  joint_2:
     has_velocity_limits: true
-    max_velocity: 0.5
+    max_velocity: 1.57
+    has_acceleration_limits: true
+    max_acceleration: 3.14
+    has_position_limits: true
+    min_position: -1.57
+    max_position: 1.57
+
+  joint_3:
+    has_velocity_limits: true
+    max_velocity: 1.57
+    has_acceleration_limits: true
+    max_acceleration: 3.14
+    has_position_limits: true
+    min_position: -2.356
+    max_position: 2.356
+
+  joint_4:
+    has_velocity_limits: true
+    max_velocity: 1.57
+    has_acceleration_limits: true
+    max_acceleration: 3.14
+    has_position_limits: true
+    min_position: -1.57
+    max_position: 1.57
+
+  joint_5:
+    has_velocity_limits: true
+    max_velocity: 1.57
+    has_acceleration_limits: true
+    max_acceleration: 3.14
+    has_position_limits: true
+    min_position: -3.14
+    max_position: 3.14
+
+  gripper_left_joint:
+    has_velocity_limits: true
+    max_velocity: 0.1
+    has_acceleration_limits: true
+    max_acceleration: 0.5
+    has_position_limits: true
+    min_position: -0.02
+    max_position: 0.0
+
+  gripper_right_joint:
+    has_velocity_limits: true
+    max_velocity: 0.1
     has_acceleration_limits: true
     max_acceleration: 0.5
     has_position_limits: true
     min_position: 0.0
-    max_position: 3.12
-
-  joint3:
-    has_velocity_limits: true
-    max_velocity: 0.5
-    has_acceleration_limits: true
-    max_acceleration: 0.5
-    has_position_limits: true
-    min_position: -1.7
-    max_position: 1.7
-
-  joint4:
-    has_velocity_limits: true
-    max_velocity: 0.5
-    has_acceleration_limits: true
-    max_acceleration: 0.5
-    has_position_limits: true
-    min_position: -1.7
-    max_position: 1.7
-
-  joint5:
-    has_velocity_limits: true
-    max_velocity: 0.5
-    has_acceleration_limits: true
-    max_acceleration: 0.5
-    has_position_limits: true
-    min_position: -3.17
-    max_position: 0.0
-
-  joint6:
-    has_velocity_limits: true
-    max_velocity: 1.0          # Gripper can be faster
-    has_acceleration_limits: true
-    max_acceleration: 1.0
-    has_position_limits: true
-    min_position: -0.5
-    max_position: 0.0
-
-  joint7:
-    has_velocity_limits: true
-    max_velocity: 1.0
-    has_acceleration_limits: true
-    max_acceleration: 1.0
-    has_position_limits: true
-    min_position: -0.5
-    max_position: 0.0
+    max_position: 0.02

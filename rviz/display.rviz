@@ -4,93 +4,84 @@ Panels:
     Property Tree Widget:
       Expanded:
         - /Global Options1
-        - /TF1
         - /RobotModel1
+        - /TF1
       Splitter Ratio: 0.5
   - Class: rviz_common/Views
     Name: Views
+    Property Tree Widget:
+      Expanded:
+        - /Current View1
 
 Visualization Manager:
   Class: ""
   Displays:
-    - Class: rviz_default_plugins/Grid
-      Name: Grid
-      Enabled: true
-      Value: true
-      Cell Size: 0.5
+    - Alpha: 0.5
+      Cell Size: 0.1
+      Class: rviz_default_plugins/Grid
       Color: 160; 160; 164
+      Enabled: true
       Line Style:
         Line Width: 0.03
         Value: Lines
+      Name: Grid
       Normal Cell Count: 0
       Offset:
         X: 0
         Y: 0
         Z: 0
       Plane: XY
-      Plane Cell Count: 10
+      Plane Cell Count: 20
       Reference Frame: <Fixed Frame>
-
-    - Class: rviz_default_plugins/TF
-      Name: TF
-      Enabled: true
       Value: true
-      Frame Timeout: 15
-      Frames:
-        All Enabled: true
-      Marker Scale: 0.3
-      Show Arrows: true
-      Show Axes: true
-      Show Names: true
-      Update Interval: 0
 
-    - Class: rviz_default_plugins/RobotModel
-      Name: RobotModel
-      Enabled: true
-      Value: true
-      Alpha: 1
-      Collision Enabled: false
-      Description File: ""
-      Description Source: Topic
+    - Alpha: 1
+      Class: rviz_default_plugins/RobotModel
       Description Topic:
-        Depth: 5
-        Durability Policy: Volatile
-        History Policy: Keep Last
-        Reliability Policy: Reliable
         Value: /robot_description
+      Enabled: true
       Links:
         All Links Enabled: true
         Expand Joint Details: false
         Expand Link Details: false
         Expand Tree: false
-        Link Tree Style: Links in Alphabetic Order
-      Mass Properties:
-        Inertia: false
-        Mass: false
+      Name: RobotModel
+      Robot Description: robot_description
       TF Prefix: ""
-      Update Interval: 0
+      Value: true
       Visual Enabled: true
 
+    - Class: rviz_default_plugins/TF
+      Enabled: true
+      Frame Timeout: 15
+      Frames:
+        All Enabled: true
+      Marker Scale: 0.1
+      Name: TF
+      Show Arrows: true
+      Show Axes: true
+      Show Names: true
+      Update Interval: 0
+      Value: true
+
+  Enabled: true
   Global Options:
     Background Color: 48; 48; 48
-    Fixed Frame: base_link
+    Fixed Frame: world
     Frame Rate: 30
 
   Name: root
   Tools:
-    - Class: rviz_default_plugins/Interact
-      Hide Inactive Objects: true
     - Class: rviz_default_plugins/MoveCamera
     - Class: rviz_default_plugins/Select
     - Class: rviz_default_plugins/FocusCamera
     - Class: rviz_default_plugins/Measure
-      Line color: 128; 128; 0
 
   Value: true
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 3.0
+      Distance: 0.8
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.06
         Stereo Focal Distance: 1
@@ -99,7 +90,7 @@ Visualization Manager:
       Focal Point:
         X: 0
         Y: 0
-        Z: 0.5
+        Z: 0.15
       Focal Shape Fixed Size: true
       Focal Shape Size: 0.05
       Invert Z Axis: false
@@ -108,13 +99,18 @@ Visualization Manager:
       Pitch: 0.5
       Target Frame: <Fixed Frame>
       Value: Orbit (rviz_default_plugins)
-      Yaw: 0.785
+      Yaw: 0.8
     Saved: ~
 
 Window Geometry:
   Displays:
     collapsed: false
   Height: 800
+  Hide Left Dock: false
+  Hide Right Dock: true
+  QMainWindow State: 000000ff
+  Views:
+    collapsed: true
   Width: 1200
   X: 100
   Y: 100

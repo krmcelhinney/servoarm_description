@@ -1,130 +1,149 @@
 #!/usr/bin/env python3
 """
-MoveIt 2 Launch File for 6DOF Servo Arm (ROS 2 Jazzy)
+MoveIt 2 Launch File for ServoArm
 
-SIMPLIFIED: Load all MoveIt params from moveit_config.yaml
-The YAML file uses /**:/ros__parameters: structure required by Jazzy.
+Launches MoveIt 2 move_group with:
+- Robot state publisher
+- OMPL planning pipeline
+- RViz with MoveIt plugin
+
+Compatible with ROS 2 Jazzy.
 """
 
 import os
-from ament_index_python.packages import get_package_share_directory
+import yaml
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import (
+    Command, FindExecutable, LaunchConfiguration, PathJoinSubstitution
+)
 from launch_ros.actions import Node
+from launch_ros.substitutions import FindPackageShare
+from ament_index_python.packages import get_package_share_directory
+
+
+def load_yaml(package_name, file_path):
+    """Load a YAML file from a package."""
+    package_path = get_package_share_directory(package_name)
+    absolute_file_path = os.path.join(package_path, file_path)
+    try:
+        with open(absolute_file_path, "r") as file:
+            return yaml.safe_load(file)
+    except Exception:
+        return {}
 
 
 def generate_launch_description():
-
-    pkg_share = get_package_share_directory('servoarm_description')
-
-    # File paths
-    urdf_file = os.path.join(pkg_share, 'urdf', 'arm.urdf')
-    srdf_file = os.path.join(pkg_share, 'config', 'moveit', 'servoarm.srdf')
-    moveit_config_file = os.path.join(pkg_share, 'config', 'moveit_config.yaml')
-    rviz_config = os.path.join(pkg_share, 'rviz', 'moveit.rviz')
-
-    # Load URDF as string
-    with open(urdf_file, 'r') as f:
-        robot_description = f.read()
-
-    # Load SRDF as string
-    with open(srdf_file, 'r') as f:
-        robot_description_semantic = f.read()
+    # Package paths
+    pkg_share = FindPackageShare("servoarm_description")
+    pkg_path = get_package_share_directory("servoarm_description")
 
     # Launch arguments
-    declared_arguments = [
-        DeclareLaunchArgument('use_sim_time', default_value='false'),
-        DeclareLaunchArgument('use_rviz', default_value='true'),
-        DeclareLaunchArgument('use_hardware', default_value='false'),
-    ]
-
-    use_sim_time = LaunchConfiguration('use_sim_time')
-    use_rviz = LaunchConfiguration('use_rviz')
-    use_hardware = LaunchConfiguration('use_hardware')
-
-    # Robot State Publisher
-    robot_state_publisher_node = Node(
-        package='robot_state_publisher',
-        executable='robot_state_publisher',
-        output='screen',
-        parameters=[
-            {'robot_description': robot_description},
-            {'use_sim_time': use_sim_time}
-        ]
+    use_sim_arg = DeclareLaunchArgument(
+        "use_sim",
+        default_value="false",
+        description="Use simulation time"
     )
 
-    # Joint State Publisher
-    joint_state_publisher_node = Node(
-        package='joint_state_publisher',
-        executable='joint_state_publisher',
-        output='screen',
-        parameters=[
-            {'robot_description': robot_description},
-            {'use_sim_time': use_sim_time},
-        ]
+    use_rviz_arg = DeclareLaunchArgument(
+        "use_rviz",
+        default_value="true",
+        description="Launch RViz"
+    )
+
+    # Get URDF via xacro
+    robot_description_content = Command([
+        FindExecutable(name="xacro"), " ",
+        PathJoinSubstitution([pkg_share, "urdf", "servoarm.urdf.xacro"]),
+        " use_sim:=", LaunchConfiguration("use_sim"),
+        " use_fake_hardware:=true"
+    ])
+
+    robot_description = {"robot_description": robot_description_content}
+
+    # Load SRDF
+    srdf_path = os.path.join(pkg_path, "config", "servoarm.srdf")
+    with open(srdf_path, "r") as srdf_file:
+        robot_description_semantic = {
+            "robot_description_semantic": srdf_file.read()
+        }
+
+    # Load configurations
+    kinematics_yaml = load_yaml("servoarm_description", "config/moveit/kinematics.yaml")
+    joint_limits_yaml = load_yaml("servoarm_description", "config/moveit/joint_limits.yaml")
+    ompl_planning_yaml = load_yaml("servoarm_description", "config/moveit/ompl_planning.yaml")
+    controllers_yaml = load_yaml("servoarm_description", "config/moveit/controllers.yaml")
+
+    # Planning configuration
+    planning_pipelines_config = {
+        "planning_pipelines": ["ompl"],
+        "default_planning_pipeline": "ompl",
+        "ompl": ompl_planning_yaml.get("ompl", {})
+    }
+
+    # Move Group configuration
+    move_group_params = {
+        "publish_robot_description": True,
+        "publish_robot_description_semantic": True,
+        "allow_trajectory_execution": True,
+        "publish_planning_scene": True,
+        "publish_geometry_updates": True,
+        "publish_state_updates": True,
+        "publish_transforms_updates": True,
+        "moveit_manage_controllers": True,
+    }
+
+    move_group_params.update(robot_description)
+    move_group_params.update(robot_description_semantic)
+    move_group_params.update(kinematics_yaml)
+    move_group_params.update({"robot_description_planning": joint_limits_yaml})
+    move_group_params.update(planning_pipelines_config)
+    move_group_params.update(controllers_yaml)
+
+    # Robot State Publisher
+    robot_state_publisher = Node(
+        package="robot_state_publisher",
+        executable="robot_state_publisher",
+        output="screen",
+        parameters=[robot_description]
     )
 
     # Move Group Node
-    # URDF/SRDF passed as dict, other params from YAML file
-    move_group_node = Node(
-        package='moveit_ros_move_group',
-        executable='move_group',
-        output='screen',
-        parameters=[
-            {'robot_description': robot_description},
-            {'robot_description_semantic': robot_description_semantic},
-            {'use_sim_time': use_sim_time},
-            moveit_config_file,
-        ],
+    move_group = Node(
+        package="moveit_ros_move_group",
+        executable="move_group",
+        output="screen",
+        parameters=[move_group_params],
     )
 
-    # RViz2
-    rviz_node = Node(
-        package='rviz2',
-        executable='rviz2',
-        output='screen',
-        arguments=['-d', rviz_config],
-        parameters=[
-            {'robot_description': robot_description},
-            {'robot_description_semantic': robot_description_semantic},
-            {'use_sim_time': use_sim_time},
-            moveit_config_file,
-        ],
-        condition=IfCondition(use_rviz)
+    # Joint State Publisher (for fake hardware)
+    joint_state_publisher = Node(
+        package="joint_state_publisher_gui",
+        executable="joint_state_publisher_gui",
+        output="screen"
     )
 
-    # Servo Driver (optional hardware)
-    servo_driver_node = Node(
-        package='servoarm_description',
-        executable='servo_driver',
-        output='screen',
+    # RViz with MoveIt config
+    rviz_config_file = PathJoinSubstitution([pkg_share, "rviz", "moveit.rviz"])
+    rviz = Node(
+        package="rviz2",
+        executable="rviz2",
+        arguments=["-d", rviz_config_file],
         parameters=[
-            {
-                'max_step_degrees': 0.5,
-                'loop_rate_hz': 50.0,
-                'smoothing_algorithm': 'smoothstep',
-                'smoothing_factor': 0.15,
-                'i2c_address': 64,
-                'joint1_channel': 0,
-                'joint2_channel': 1,
-                'joint3_channel': 2,
-                'joint4_channel': 3,
-                'joint5_channel': 4,
-                'joint6_channel': 5,
-            },
-            {'use_sim_time': use_sim_time},
+            robot_description,
+            robot_description_semantic,
+            kinematics_yaml,
         ],
-        condition=IfCondition(use_hardware)
+        condition=IfCondition(LaunchConfiguration("use_rviz")),
+        output="screen"
     )
 
-    return LaunchDescription(
-        declared_arguments + [
-            robot_state_publisher_node,
-            joint_state_publisher_node,
-            move_group_node,
-            rviz_node,
-            servo_driver_node,
-        ]
-    )
+    return LaunchDescription([
+        use_sim_arg,
+        use_rviz_arg,
+        robot_state_publisher,
+        joint_state_publisher,
+        move_group,
+        rviz,
+    ])
